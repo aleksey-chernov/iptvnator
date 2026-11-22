@@ -69,7 +69,8 @@ are from Square. The license text ships alongside this notice in APACHE-2.0.txt.
 ---------------------------------
 
 The built-in Android player uses dynamically linked FFmpeg libraries for AC-3
-audio. The license text ships alongside this notice in FFmpeg-LGPL-2.1.txt.
+and MPEG (MP1/MP2/MP3) audio. The license text ships alongside this notice in
+FFmpeg-LGPL-2.1.txt.
 Unmodified corresponding source: https://ffmpeg.org/releases/ffmpeg-6.1.6.tar.xz
 Build instructions: tv-shell/scripts/build-media3-ffmpeg.sh in the IPTVnator source.
 

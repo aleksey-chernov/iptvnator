@@ -132,7 +132,8 @@ player** to compare the two engines on the same stream.
 The pilot plays HLS, including HLS variants of Smooth Streaming manifest paths,
 and direct HTTP(S) video such as MP4, MPEG-TS and MKV. Audio
 and video codec support varies by device. The built-in player uses FFmpeg to
-decode AC-3 when the device cannot handle it. DASH, DRM, Smooth Streaming and
+decode AC-3 and MPEG audio (MP2, common on broadcast channels, and MP3) when
+the device cannot handle it. DASH, DRM, Smooth Streaming and
 temporary Stalker links stay in the web player. When parental controls are
 enabled, playback stays in the web player so it can enforce the lock.
 The native fullscreen screen supports play/pause, VOD
