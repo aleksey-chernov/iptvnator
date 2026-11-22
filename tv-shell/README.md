@@ -161,6 +161,14 @@ previous or next channel of that list; OK brings the controls up, and while
 they are on screen Up/Down move through them as above. Back returns to the list
 on the channel that is playing.
 
+**Start with the last channel watched**, in the same Android app settings, opens
+the newest live channel of the global Recent list when the app is launched,
+instead of the start view: its playlist opens on that channel and the player
+starts as if you had picked it. Movies and series in that list are skipped.
+Returning to the app after Home, a renderer restart or a data reset
+keeps the page you were on, and navigating before the playlists finish loading
+cancels the jump. Back from the player lands on the channel list.
+
 For device testing, compare one ordinary HLS stream, a TS or MKV stream the
 web player struggles with, and a VOD title with a resume position. Check first
 picture and sound, play/pause on the remote, track selection, Back, Home and

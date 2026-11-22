@@ -105,6 +105,8 @@ public class MainActivity extends Activity {
     private AlertDialog externalDialog;
     private boolean resumed;
     private boolean pageReady;
+    /** A fresh launch (not a restore or renderer restart) may still open the last channel watched. */
+    private boolean resumeLastChannelPending;
     private boolean pageFinished;
     private boolean watchdogExtended;
     private boolean loadRetried;
@@ -147,6 +149,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = new Prefs(this);
         nativePlaybackCheckpoints = new NativePlaybackCheckpoints(this);
+        resumeLastChannelPending = savedInstanceState == null;
         if (savedInstanceState != null) {
             restoreUrl = savedInstanceState.getString(STATE_URL);
             nativePlaybackId = savedInstanceState.getString(STATE_PLAYBACK_ID);
@@ -640,6 +643,11 @@ public class MainActivity extends Activity {
         pageReady = true;
         updateNativePlaybackAvailability();
         deliverNativePlaybackCheckpoint();
+        if (resumeLastChannelPending) {
+            resumeLastChannelPending = false;
+            // Once per launch: a later reload (data reset, renderer restart) keeps the start view.
+            if (prefs.resumeLastChannel()) js("window.dispatchEvent(new Event('iptvnator:android-resume-last-channel'))");
+        }
         loadRetried = false;
         setKeepScreenOn(false); // from here the page says when something plays
         handler.removeCallbacks(readyWatchdog);

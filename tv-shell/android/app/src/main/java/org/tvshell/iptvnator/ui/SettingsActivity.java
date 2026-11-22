@@ -54,6 +54,10 @@ public class SettingsActivity extends Activity {
         nativePlayback.setChecked(prefs.nativePlayback());
         nativePlayback.setOnCheckedChangeListener((button, checked) -> prefs.setNativePlayback(checked));
 
+        CheckBox resumeLastChannel = findViewById(R.id.resume_last_channel);
+        resumeLastChannel.setChecked(prefs.resumeLastChannel());
+        resumeLastChannel.setOnCheckedChangeListener((button, checked) -> prefs.setResumeLastChannel(checked));
+
         // External player on playback error
         CheckBox prompt = findViewById(R.id.prompt_external);
         prompt.setChecked(prefs.promptExternalOnError());

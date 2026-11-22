@@ -54,6 +54,7 @@ import {
 } from './services/activity-sync.providers';
 import { providePortalPlaybackPositions } from './services/portal-playback-positions.service';
 import { provideAndroidPlaybackCheckpoint } from './services/android-playback-checkpoint.providers';
+import { provideAndroidResumeLastChannel } from './services/android-resume-last-channel.providers';
 import { PwaService } from './services/pwa.service';
 import { shouldEnableServiceWorker } from './services/runtime-config';
 import { LazyStalkerPlaylistConnectionEditor } from './services/lazy-stalker-playlist-connection-editor';
@@ -153,6 +154,7 @@ export const appConfig: ApplicationConfig = {
         },
         ...providePortalPlaybackPositions(),
         provideAndroidPlaybackCheckpoint(),
+        provideAndroidResumeLastChannel(),
         {
             provide: STALKER_PLAYLIST_CONNECTION_EDITOR,
             useExisting: LazyStalkerPlaylistConnectionEditor,

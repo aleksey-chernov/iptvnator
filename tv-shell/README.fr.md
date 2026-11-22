@@ -49,7 +49,8 @@ l'app desktop casserait sa mise à jour automatique).
 ## Réglages de IPTVnator (appui long sur Menu ou sur Retour)
 
 Taille de l'interface (960 / 1280 / 1600 px), lecteur externe préféré,
-proposition automatique d'un lecteur externe, débogage à distance
+proposition automatique d'un lecteur externe, démarrage sur la dernière chaîne
+regardée (désactivé par défaut), débogage à distance
 (`chrome://inspect`, désactivé par défaut), effacement des données, diagnostic
 (version du WebView, écran, port du serveur).
 

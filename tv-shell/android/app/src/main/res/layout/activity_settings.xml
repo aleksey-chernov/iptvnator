@@ -84,6 +84,11 @@
             android:text="@string/setting_native_playback" />
 
         <CheckBox
+            android:id="@+id/resume_last_channel"
+            style="@style/SettingsRadio"
+            android:text="@string/setting_resume_last_channel" />
+
+        <CheckBox
             android:id="@+id/web_debug"
             style="@style/SettingsRadio"
             android:text="@string/setting_web_debug" />

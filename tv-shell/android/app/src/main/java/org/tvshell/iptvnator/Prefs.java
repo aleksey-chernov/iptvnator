@@ -12,6 +12,7 @@ public class Prefs {
     public static final String KEY_EXTERNAL_PLAYER = "externalPlayerPackage";
     public static final String KEY_SERVER_PORT = "serverPort";
     private static final String KEY_NATIVE_PLAYBACK = "native_playback";
+    private static final String KEY_RESUME_LAST_CHANNEL = "resume_last_channel";
     public static final String KEY_DEBUG = "webDebug";
 
     public static final int DEFAULT_LAYOUT_WIDTH = 1280;
@@ -37,6 +38,15 @@ public class Prefs {
 
     public void setNativePlayback(boolean enabled) {
         prefs.edit().putBoolean(KEY_NATIVE_PLAYBACK, enabled).apply();
+    }
+
+    /** Open the most recently watched live channel when the app starts, instead of the start view. */
+    public boolean resumeLastChannel() {
+        return prefs.getBoolean(KEY_RESUME_LAST_CHANNEL, false);
+    }
+
+    public void setResumeLastChannel(boolean enabled) {
+        prefs.edit().putBoolean(KEY_RESUME_LAST_CHANNEL, enabled).apply();
     }
 
     /** Offer the external player when the browser player cannot play a stream. */
