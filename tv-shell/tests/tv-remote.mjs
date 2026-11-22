@@ -109,6 +109,13 @@ await expect(materialDialog).toBeHidden();
 
 console.log('2. rail → Sources → "Add Xtream" with the D-pad only');
 await page.goto(URL_ + '/workspace/dashboard');
+const inRail = () => page.evaluate(() => !!document.activeElement?.closest('aside.app-rail'));
+// A loaded page starts in its content, not in the top bar or the rail.
+await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('main'))).toBe(true);
+await key('ArrowUp');
+check(!(await inRail()), 'Up from the content stays off the rail');
+// The rail is a side menu: Left opens it on the current page's link.
+await key('ArrowLeft');
 await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeFocused();
 await key('ArrowDown');
 await expect(page.getByRole('link', { name: 'Sources', exact: true })).toBeFocused();
@@ -116,8 +123,25 @@ await key('Enter');
 await page.waitForURL('**/workspace/sources');
 const addM3u = page.getByRole('button', { name: 'Add M3U', exact: true });
 await expect(addM3u).toBeVisible();
-// Past the last rail link, Down enters the source cards.
-await key('ArrowDown', 3);
+// Right from the rail onto a page just opened from it: the page's start.
+await key('ArrowRight');
+await expect(addM3u).toBeFocused();
+await key('ArrowRight');
+await expect(page.getByRole('button', { name: 'Add Xtream', exact: true })).toBeFocused();
+// Up/Down inside the rail stay inside it, down to Settings; Right goes back to the item the
+// rail was opened from, and Left reopens the rail on the item used there last.
+await key('ArrowLeft', 2);
+await expect(page.getByRole('link', { name: 'Sources', exact: true })).toBeFocused();
+await key('ArrowDown', 12);
+await expect(page.getByRole('link', { name: 'Open settings', exact: true })).toBeFocused();
+await key('ArrowRight');
+await expect(addM3u).toBeFocused();
+await key('ArrowLeft');
+await expect(page.getByRole('link', { name: 'Open settings', exact: true })).toBeFocused();
+await key('ArrowUp', 12);
+await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeFocused();
+check(await inRail(), 'Up at the top of the rail stays in it');
+await key('ArrowRight');
 await expect(addM3u).toBeFocused();
 await key('ArrowRight');
 await expect(page.getByRole('button', { name: 'Add Xtream', exact: true })).toBeFocused();

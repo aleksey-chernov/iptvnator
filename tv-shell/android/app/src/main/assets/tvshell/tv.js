@@ -40,6 +40,16 @@
     var isAndroid = !!bridge && typeof bridge.postMessage === 'function';
     var api = {};
     var lastRect = null; // where focus last was, for recycled/removed elements
+    var keyPressed = false; // a remote key arrived: the initial focus is the user's from then on
+    var keySerial = 0; // counts key presses: a restore waiting for content yields to the user
+    var focusMemory = {}; // page path → the item focused when it was left, for Back
+    var CONTENT_SELECTOR = 'main,[role="main"]';
+    // The workspace's navigation rail, a side menu beside the top bar and the page (railEntry).
+    var RAIL_SELECTOR = 'aside.app-rail';
+    var TOP_BAR_SELECTOR = 'header.workspace-header';
+    var railMemory = null; // the rail item focused last: Left opens the rail there
+    var pageMemory = null; // the top bar or page item focused last, on this page: Right returns there
+    var restoringBack = false; // Back is placing focus: the generic refocus stands aside
     var lastMediaUrl = null;
     // MediaSource playback sessions (see installMediaSourceTracking): the first
     // request of a session is the stream, later ones never replace it.
@@ -339,11 +349,25 @@
             weightedDistance(majorAxisDistance(dir, src, r2), minorAxisDistance(dir, src, r2));
     }
 
-    function findNext(dir, srcRect, scope, exclude) {
+    /** Within about 63 degrees of straight up/down: in the beam, or further along than aside. */
+    function inCone(dir, src, r) {
+        if (beamsOverlap(dir, src, r)) return true;
+        var dx = Math.abs((r.left + r.right) / 2 - (src.left + src.right) / 2);
+        var dy = Math.abs((r.top + r.bottom) / 2 - (src.top + src.bottom) / 2);
+        return dx <= 2 * dy;
+    }
+
+    /**
+     * FocusFinder's pick, in `scope` without `skip`. With `cone`, the pick among what lies in the
+     * direction (inCone) when there is any: FocusFinder weighs a row 50 px higher but 900 px to
+     * the side nearer than the button straight above.
+     */
+    function findNext(dir, srcRect, scope, exclude, skip, cone) {
         var list = candidates(scope, exclude, true);
-        var best = null;
+        var best = null, ahead = null;
         for (var i = 0; i < list.length; i++) {
             var c = list[i];
+            if (skip && skip.contains(c.el)) continue;
             if (exclude && (exclude.contains(c.el) || c.el.contains(exclude))) {
                 // nested: a card and the button inside it. Allow leaving a child
                 // for its parent only when the parent is in the direction.
@@ -357,8 +381,14 @@
             } else if (isBetterCandidate(dir, srcRect, c.rect, best.rect) && qualifies(c.el)) {
                 best = c;
             }
+            if (!cone || !inCone(dir, srcRect, c.rect)) continue;
+            if (ahead === null) {
+                if (isCandidate(srcRect, c.rect, dir) && qualifies(c.el)) ahead = c;
+            } else if (isBetterCandidate(dir, srcRect, c.rect, ahead.rect) && qualifies(c.el)) {
+                ahead = c;
+            }
         }
-        return best;
+        return ahead || best;
     }
 
     // ------------------------------------------------------------ scrolling
@@ -600,33 +630,70 @@
     }
 
     /**
-     * The entry to land on when entering the list that holds `el` from outside it: the selected
-     * one, else the first. A list is the nearest ancestor (not holding `from`) with several
-     * elements of `el`'s tag and first class; anything else keeps `el`.
+     * The stacked list that holds `el`, seen from `from` outside it: the nearest ancestor (not
+     * holding `from`) with several elements of `el`'s tag and first class, one above the other.
+     * A row of them (a player header's Back, Favorite, ... toolbar) is not one.
      */
-    function listEntry(el, from) {
+    function stackedList(el, from) {
         var token = el.classList && el.classList[0];
-        if (!token || !window.CSS || !CSS.escape) return el;
+        if (!token || !window.CSS || !CSS.escape) return null;
         var sel = el.tagName.toLowerCase() + '.' + CSS.escape(token);
         for (var box = el.parentElement; box && box !== document.body; box = box.parentElement) {
-            if (box.contains(from)) return el;
+            if (box.contains(from)) return null;
             var items = box.querySelectorAll(sel);
             if (items.length < 2) continue;
-            // Only a stacked list: a toolbar (a player header's Back, Favorite, ... row) keeps the
-            // nearest button, or Right would jump to its first one.
             var a = items[0].getBoundingClientRect(), b = items[1].getBoundingClientRect();
-            if (b.top < a.bottom - 1) return el;
-            var chosen = box.querySelector(sel + '.selected,' + sel + '.active,' + sel + '[aria-selected="true"],' +
-                sel + '[aria-current]:not([aria-current="false"])');
-            // The mark can sit on the entry's row instead (channel rows mark .active on the wrapper).
-            for (var i = 0; !chosen && i < items.length; i++) {
-                var mark = items[i].closest('.selected,.active,[aria-selected="true"]');
-                if (mark && box.contains(mark) && mark !== box) chosen = items[i];
-            }
-            chosen = chosen || items[0];
-            return chosen.isConnected && qualifies(chosen) ? chosen : el;
+            return b.top < a.bottom - 1 ? null : { box: box, sel: sel, items: items };
         }
-        return el;
+        return null;
+    }
+
+    /**
+     * The entry to land on when entering the list that holds `el` from outside it: the selected
+     * one, else the first. Outside a stacked list (a toolbar keeps the nearest button, or Right
+     * would jump to its first one) `el` stays.
+     */
+    function listEntry(el, from) {
+        var list = stackedList(el, from);
+        if (!list) return el;
+        var box = list.box, sel = list.sel, items = list.items;
+        var chosen = box.querySelector(sel + '.selected,' + sel + '.active,' + sel + '[aria-selected="true"],' +
+            sel + '[aria-current]:not([aria-current="false"])');
+        // The mark can sit on the entry's row instead (channel rows mark .active on the wrapper).
+        for (var i = 0; !chosen && i < items.length; i++) {
+            var mark = items[i].closest('.selected,.active,[aria-selected="true"]');
+            if (mark && box.contains(mark) && mark !== box) chosen = items[i];
+        }
+        chosen = chosen || items[0];
+        return chosen.isConnected && qualifies(chosen) ? chosen : el;
+    }
+
+    /** A sideways step reaches a list beside the source even where its entries end higher up. */
+    function besideList(el, from, src) {
+        var list = stackedList(el, from);
+        if (!list) return false;
+        var r = list.box.getBoundingClientRect();
+        return r.bottom > src.top && r.top < src.bottom;
+    }
+
+    function usable(el) {
+        return !!el && el.isConnected && inView(el.getBoundingClientRect()) && qualifies(el);
+    }
+
+    // The rail is a side menu: Left opens it on the item used there last (else the current page's
+    // link), Up/Down stay inside it down to Settings, and Right goes back to the item it was
+    // opened from. The top bar and the page keep plain geometry, with Up/Down never landing on it.
+    function railEntry(rail) {
+        if (usable(railMemory) && rail.contains(railMemory)) return railMemory;
+        var current = rail.querySelector('.is-active,[aria-current]:not([aria-current="false"])');
+        return usable(current) ? current : null;
+    }
+
+    /** Right from the rail: the item it was opened from, else the page's start (a list's entry). */
+    function railExit(from) {
+        if (usable(pageMemory) && !pageMemory.closest(RAIL_SELECTOR)) return pageMemory;
+        var start = startCandidate(document, null, true);
+        return start && start.closest(CONTENT_SELECTOR) ? listEntry(start, from) : null;
     }
 
     function move(dir, retried) {
@@ -644,16 +711,46 @@
         // A row already rendered past the fold is the next stop: scrollIntoView brings it in
         // by one row, instead of a page scroll and a second look 60 ms later.
         reach[dir === 'up' ? 'top' : dir === 'down' ? 'bottom' : dir] = dir === 'up' || dir === 'down' ? window.innerHeight : window.innerWidth;
+        var rail = scope === document ? document.querySelector(RAIL_SELECTOR) : null;
+        var inRail = !!(rail && exclude && rail.contains(exclude));
+        var vertical = dir === 'up' || dir === 'down';
         var next;
         try {
-            next = findNext(dir, src, scope, exclude);
+            // Up/Down inside the rail stay inside it; from the top bar or the page they never land
+            // on it, though a rail icon a few pixels to the side is nearer than the row above. They
+            // go to what lies that way (cone); a picture keeps plain FocusFinder: its centre is
+            // the source, and Up from it must reach the overlay buttons in its corners.
+            var cone = vertical && scope === document && !(exclude && (exclude.tagName === 'VIDEO' || exclude.tagName === 'AUDIO'));
+            if (inRail && vertical) next = findNext(dir, src, rail, exclude, null, cone);
+            else next = findNext(dir, src, scope, exclude, vertical && exclude ? rail : null, cone);
         } finally {
             reach.top = reach.right = reach.bottom = reach.left = 0;
         }
-        // A sideways step into another list (rail to categories, categories to channels) lands on
-        // that list's selected entry, else its first, instead of whichever entry is level with the
-        // source: the Live TV rail icon sits beside the 4th category.
-        if (next && exclude && (dir === 'left' || dir === 'right')) next = { el: listEntry(next.el, exclude) };
+        var placed = false; // chosen by the rail rules below rather than by geometry
+        if (inRail && dir === 'right') {
+            var exit = railExit(exclude);
+            if (exit) {
+                next = { el: exit };
+                placed = true;
+            }
+        } else if (rail && !vertical && exclude && exclude.tagName !== 'VIDEO' && exclude.tagName !== 'AUDIO' &&
+            exclude.closest(CONTENT_SELECTOR + ',' + TOP_BAR_SELECTOR)) {
+            // Sideways on the top bar and the page a step goes along the row, or into a list
+            // beside it. With nothing level that way, Left opens the rail and Right stays,
+            // instead of a diagonal jump into another row (Left from a card to the hero button
+            // above it, Right from the hero to a card's More button below).
+            if (next && !beamsOverlap(dir, src, rectOf(next.el)) && !besideList(next.el, exclude, src)) next = null;
+            if (dir === 'left' && (!next || rail.contains(next.el))) {
+                var entry = railEntry(rail);
+                if (entry) {
+                    next = { el: entry };
+                    placed = true;
+                }
+            }
+        }
+        // A sideways step into another list (categories to channels and back) lands on that list's
+        // selected entry, else its first, instead of whichever entry is level with the source.
+        if (next && !placed && exclude && !vertical) next = { el: listEntry(next.el, exclude) };
         // Channel list beside a preview player: keep the row's own actions reachable. When
         // Right leaves the row, prefer the picture over unrelated controls beside the list.
         // Left from that picture returns to the playing channel, not an overlay button in its
@@ -706,10 +803,27 @@
 
     function focusFirst(scope, exclude) {
         scope = scope || navigationScope();
+        var el = startCandidate(scope, exclude, false);
+        if (!el) return false;
+        setFocus(el, { silent: true });
+        return true;
+    }
+
+    /**
+     * Where focus starts in `scope`: nearest to where it last was, else (`fresh`, or nothing yet)
+     * top-left. A page with no previous position (just loaded) starts in its content, not in the
+     * top bar or the rail, which are nearer the top-left corner.
+     */
+    function startCandidate(scope, exclude, fresh) {
+        var last = fresh ? null : lastRect;
         var list = candidates(scope, exclude || null);
-        if (!list.length) return false;
+        if (!list.length) return null;
+        if (!last && scope === document) {
+            var content = list.filter(function (c) { return !!c.el.closest(CONTENT_SELECTOR); });
+            if (content.length) list = content;
+        }
         // Prefer whatever is closest to where focus last was, else top-left.
-        var origin = lastRect || { left: 0, top: 0, right: 0, bottom: 0 };
+        var origin = last || { left: 0, top: 0, right: 0, bottom: 0 };
         var best = null, bestScore = Infinity;
         for (var i = 0; i < list.length; i++) {
             var r = list[i].rect;
@@ -727,8 +841,7 @@
                 best = list[i];
             }
         }
-        setFocus(best.el, { silent: true });
-        return true;
+        return best.el;
     }
 
     // -------------------------------------------------- app widget handling
@@ -842,6 +955,8 @@
     // ------------------------------------------------------------ key input
     function onKeyDown(event) {
         if (event.defaultPrevented && !event.__tvshell) return;
+        keyPressed = true;
+        keySerial += 1;
         var dir = DIR[event.key];
         var active = document.activeElement;
         // Release before the browser performs the hardware keyboard's default editing action.
@@ -1700,14 +1815,97 @@
         var pushState = history.pushState;
         history.pushState = function () {
             navDepth += 1;
+            rememberFocus();
+            pageMemory = null; // a new page: Right from the rail goes to its start
             var result = pushState.apply(this, arguments);
             scheduleRefocus();
             return result;
         };
         window.addEventListener('popstate', function () {
             if (navDepth > 0) navDepth -= 1;
-            scheduleRefocus();
+            pageMemory = null;
+            if (navigationScope() !== document) {
+                scheduleRefocus();
+                return;
+            }
+            restoringBack = true;
+            restoreFocusAfterBack(focusMemory[location.pathname + location.search], keySerial, 0);
         });
+    }
+
+    function labelText(el) {
+        return (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    }
+
+    /** Enough to find an item again once its page has rendered it anew. */
+    function focusKey(el) {
+        return {
+            href: el.getAttribute('href'),
+            tag: el.tagName,
+            token: (el.classList && el.classList[0]) || '',
+            label: labelText(el),
+            rail: !!el.closest(RAIL_SELECTOR),
+        };
+    }
+
+    function findByKey(key) {
+        var list = candidates(document, null);
+        for (var i = 0; i < list.length; i++) {
+            var el = list[i].el;
+            if (!!el.closest(RAIL_SELECTOR) !== key.rail) continue;
+            if (key.href ? el.getAttribute('href') !== key.href
+                : el.tagName !== key.tag || ((el.classList && el.classList[0]) || '') !== key.token) continue;
+            if (labelText(el) === key.label) return el;
+        }
+        return null;
+    }
+
+    /**
+     * What was focused on the page being left, so Back returns there (a dashboard card...). Left
+     * from the rail, the page item it was opened from too: Right goes back to it after Back.
+     */
+    function rememberFocus() {
+        var el = document.activeElement;
+        if (!el || el === document.body || isContainerFocus(el) || navigationScope() !== document) return;
+        focusMemory[location.pathname + location.search] = {
+            focus: focusKey(el),
+            page: el.closest(RAIL_SELECTOR) && pageMemory && pageMemory.isConnected ? focusKey(pageMemory) : null,
+        };
+    }
+
+    /**
+     * Back lands on the page region the app focuses for screen readers (or on nothing), with no
+     * item to show the ring on. Return to the item that was focused there, once the page has
+     * rendered it (rows come from storage), else start in the content. A key press wins.
+     */
+    function restoreFocusAfterBack(memory, serial, attempt) {
+        setTimeout(function () {
+            var last = attempt >= 8;
+            if (serial !== keySerial || navigationScope() !== document) {
+                restoringBack = false;
+                return;
+            }
+            var waiting = false;
+            var active = document.activeElement;
+            var lost = !active || active === document.body || !active.isConnected || !isVisible(active);
+            if (lost || isContainerFocus(active)) {
+                var item = memory && findByKey(memory.focus);
+                if (!item && (!memory || last)) {
+                    // Nothing remembered (or gone): the page's start, once its content is there.
+                    var start = startCandidate(document, null, true);
+                    if (start && (start.closest(CONTENT_SELECTOR) || last)) item = start;
+                }
+                if (item) setFocus(item, { silent: true });
+                else waiting = !last;
+            }
+            if (memory && memory.page && !pageMemory) {
+                var behind = findByKey(memory.page);
+                if (behind) pageMemory = behind;
+                else waiting = waiting || !last;
+            }
+            if (waiting) restoreFocusAfterBack(memory, serial, attempt + 1);
+            else restoringBack = false;
+        }, attempt ? 250 : 400);
     }
 
     var refocusTimer = null;
@@ -1715,6 +1913,7 @@
         if (refocusTimer) clearTimeout(refocusTimer);
         refocusTimer = setTimeout(function () {
             refocusTimer = null;
+            if (restoringBack) return;
             var active = document.activeElement;
             if (!active || active === document.body || !active.isConnected || !isVisible(active)) {
                 var scope = navigationScope();
@@ -1738,6 +1937,10 @@
             for (var i = 0; i < previous.length; i++) if (previous[i] !== t) previous[i].classList.remove(FOCUS_CLASS);
             paintFocus(t);
             lastRect = rectOf(t);
+            if (!isContainerFocus(t)) {
+                if (t.closest(RAIL_SELECTOR)) railMemory = t;
+                else if (t.closest(CONTENT_SELECTOR + ',' + TOP_BAR_SELECTOR)) pageMemory = t;
+            }
         }, true);
         // When the focused element disappears (virtual scroll recycling, route
         // change), re-establish focus near the previous position.
@@ -1766,12 +1969,23 @@
         window.addEventListener('blur', function () {
             heldArrow = null;
         });
-        // Initial focus once Angular has rendered something.
+        // Initial focus once Angular has rendered something. Content loads after the top bar and
+        // the rail (the dashboard's rows come from storage): a start there is provisional, and
+        // moves to the content once it appears, until a key is pressed or the app moves focus.
         var attempts = 0;
+        var initial = null;
         var timer = setInterval(function () {
             attempts += 1;
             var active = document.activeElement;
-            if ((active && active !== document.body) || focusFirst() || attempts > 60) clearInterval(timer);
+            var settled = initial ? active !== initial || !!initial.closest(CONTENT_SELECTOR) : active && active !== document.body;
+            if (settled || keyPressed || attempts > 60) {
+                clearInterval(timer);
+                return;
+            }
+            var previous = lastRect;
+            lastRect = null; // the content-first start, not the nearest to the provisional one
+            if (focusFirst()) initial = document.activeElement;
+            else lastRect = previous;
         }, 250);
         log('ready (' + (isAndroid ? 'android' : 'browser emulation: F9=Back F10=Menu F8=Play/Pause F7=External') + ')');
         // Report ready only once Angular has rendered (main.ts removes

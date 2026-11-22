@@ -70,6 +70,17 @@ from the configured `--www` directory, with symbolic links confined to that dire
   item's context menu, play/pause/rewind/fast-forward drive the video. Virtual
   lists of thousands of channels work: the next row, already rendered past the
   fold, is the next stop, and a held arrow moves once per drawn frame.
+  In the workspace the navigation rail is a side menu: Left at the start of a
+  row (or of the top bar) opens it on the item used there last, else on the
+  current page's link; Up/Down stay inside it, down to Settings; Right goes back
+  to the item it was opened from, or to the start of a page just opened from it.
+  On the top bar and the page, arrows go where they point: Up/Down never land on
+  the rail and skip items far to the side when something lies that way, and
+  Left/Right stay in the row or enter a list beside it, so Right at the end of a
+  row does nothing. A loaded page starts in its content (the dashboard on
+  **Watch live**), also when the content renders after the top bar. Back returns
+  to the item focused when you left the page, such as the dashboard card that
+  opened a channel.
   A label cut off with an ellipsis in the focused item, such as a long channel
   name, scrolls after a short pause so it can be read in full.
   Material checkboxes and radios keep native input focus, with the focus ring
