@@ -248,6 +248,36 @@ await nativeRoundTrip(() => {
 });
 const playing = await tv.evaluate(() => document.querySelector('.channel-list-item.active .channel-name')?.textContent.trim());
 check(!!playing && playing !== picked && await rowName() === playing, 'the focus follows the channel now playing: ' + await rowName());
+
+console.log('7. a long name on the focused row scrolls, then resets when the focus moves on');
+await tvKey('ArrowDown', 300);
+// The mock channels have short names: give the focused row a long one.
+await tv.evaluate(() => {
+    document.activeElement.querySelector('.channel-name').textContent =
+        'Synthetic channel with a name far too long for the row it is shown in';
+});
+const nameState = () => tv.evaluate(() => {
+    const name = document.activeElement.querySelector('.channel-name');
+    return { scrolling: name.classList.contains('tv-marquee'), x: name.scrollLeft, overflow: name.scrollWidth - name.clientWidth };
+});
+await tvKey('ArrowUp', 200);
+await tvKey('ArrowDown', 400);
+let label = await nameState();
+check(label.overflow > 20 && !label.scrolling && label.x === 0, 'the long name waits before it scrolls: ' + JSON.stringify(label));
+await tv.waitForTimeout(1800);
+label = await nameState();
+check(label.scrolling && label.x > 0, 'then it scrolls: ' + JSON.stringify(label));
+const longRow = await tv.evaluate(() => { window.__longRow = document.activeElement.querySelector('.channel-name'); return true; });
+await tvKey('ArrowUp', 300);
+const left = await tv.evaluate(() => ({ scrolling: window.__longRow.classList.contains('tv-marquee'), x: window.__longRow.scrollLeft }));
+check(longRow && !left.scrolling && left.x === 0, 'moving on resets it: ' + JSON.stringify(left));
+await tvKey('ArrowDown', 300);
+await nativeRoundTrip();
+check(await tv.evaluate(() => document.activeElement.contains(window.__longRow)),
+    'with the same channel still playing, the focus stays on the row it was on');
+await tv.waitForTimeout(1200);
+label = await nameState();
+check(label.scrolling && label.x > 0, 'it scrolls again back from the built-in player: ' + JSON.stringify(label));
 await tvContext.close();
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exitCode = failures ? 1 : 0;

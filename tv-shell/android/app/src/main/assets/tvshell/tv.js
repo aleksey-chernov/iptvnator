@@ -33,6 +33,7 @@
     var DIR = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
     var FOCUS_CLASS = 'tv-focus';
     var MADE_FOCUSABLE = 'data-tv-focusable';
+    var MARQUEE_CLASS = 'tv-marquee';
     var MEDIA_URL_RE = /\.(m3u8|m3u|ts|mp4|mkv|avi|mov|webm|mpd|aac|mp3|flac)(\?|#|$)|\/(live|movie|movies|series|play|stream|hls|dash|radio)\//i;
 
     var bridge = window.TvShell || null;
@@ -96,6 +97,7 @@
             '{outline:none!important;box-shadow:none!important}' +
             'body.tv-shell *{cursor:none!important}' +
             'body.tv-shell ::-webkit-scrollbar{width:0;height:0}' +
+            '.' + MARQUEE_CLASS + '{text-overflow:clip!important}' +
             (fullMotion() ? '' : LITE_MOTION_CSS);
         (document.head || document.documentElement).appendChild(style);
     }
@@ -397,9 +399,82 @@
         return after !== before;
     }
 
+    // -------------------------------------------------------------- marquee
+    // A label cut off with an ellipsis in the focused item (a long channel name) scrolls so it
+    // can be read, as TV launchers do: wait, glide to the end, hold, jump back, repeat. Only
+    // scrollLeft of that one element changes, so a frame repaints a single line of text.
+    var MARQUEE_DELAY = 900;  // ms on the item before the text starts to move
+    var MARQUEE_HOLD = 1500;  // ms held at the end, and again at the start
+    var MARQUEE_SPEED = 60;   // px per second
+    var marquee = null;       // { root, el, timer, raf }
+
+    function stopMarquee() {
+        if (!marquee) return;
+        clearTimeout(marquee.timer);
+        if (marquee.raf) cancelAnimationFrame(marquee.raf);
+        if (marquee.el) {
+            marquee.el.scrollLeft = 0;
+            marquee.el.classList.remove(MARQUEE_CLASS);
+        }
+        marquee = null;
+    }
+
+    /** The first truncated single-line label in the item (or the item itself). */
+    function truncatedLabel(root) {
+        var nodes = root.querySelectorAll('*');
+        if (nodes.length > 80) return null; // a container, not an item
+        for (var i = -1; i < nodes.length; i++) {
+            var n = i < 0 ? root : nodes[i];
+            if (n.clientWidth <= 0 || n.scrollWidth - n.clientWidth < 3) continue;
+            var cs = window.getComputedStyle(n);
+            if (cs.textOverflow === 'ellipsis' && /nowrap|pre/.test(cs.whiteSpace)) return n;
+        }
+        return null;
+    }
+
+    function startMarquee(root) {
+        if (marquee && marquee.root === root) return;
+        stopMarquee();
+        if (root.tagName === 'VIDEO' || root.tagName === 'INPUT' || root.tagName === 'TEXTAREA') return;
+        var state = { root: root, el: null, timer: 0, raf: 0 };
+        marquee = state;
+        function alive() {
+            return marquee === state && foreground && root.isConnected && document.activeElement === root;
+        }
+        function glide() {
+            if (!alive()) { if (marquee === state) stopMarquee(); return; }
+            var el = state.el;
+            var distance = el.scrollWidth - el.clientWidth;
+            if (distance < 3) { stopMarquee(); return; }
+            var started = 0;
+            state.raf = requestAnimationFrame(function step(now) {
+                if (!alive()) { if (marquee === state) stopMarquee(); return; }
+                if (!started) started = now;
+                var x = Math.min(distance, (now - started) * MARQUEE_SPEED / 1000);
+                el.scrollLeft = x;
+                if (x < distance) { state.raf = requestAnimationFrame(step); return; }
+                state.raf = 0;
+                state.timer = setTimeout(function () {
+                    if (!alive()) { if (marquee === state) stopMarquee(); return; }
+                    el.scrollLeft = 0;
+                    state.timer = setTimeout(glide, MARQUEE_HOLD);
+                }, MARQUEE_HOLD);
+            });
+        }
+        // Measured after the delay: while the D-pad runs through a list nothing is measured.
+        state.timer = setTimeout(function () {
+            if (!alive()) { if (marquee === state) marquee = null; return; }
+            state.el = truncatedLabel(root);
+            if (!state.el) { marquee = null; return; }
+            state.el.classList.add(MARQUEE_CLASS);
+            glide();
+        }, MARQUEE_DELAY);
+    }
+
     // ---------------------------------------------------------------- focus
     function paintFocus(el) {
         el.classList.add(FOCUS_CLASS);
+        startMarquee(el);
         var surface = controlSurface(el);
         if (surface && el.type === 'range') surface = surface.querySelector('.player-controls__timeline-track') || surface;
         if (surface) surface.classList.add(FOCUS_CLASS);
@@ -1026,8 +1101,14 @@
         foreground = !!on;
         if (foreground) {
             restoreBackgroundFocus();
+            // Focus usually stays put across the built-in player, so nothing else restarts it.
+            setTimeout(function () {
+                var active = document.activeElement;
+                if (foreground && active && active !== document.body) startMarquee(active);
+            }, 500);
             return;
         }
+        stopMarquee();
         var active = document.activeElement;
         backgroundFocus = active && active !== document.body && active.nodeType === 1 ? active : null;
         if (backgroundFocus) lastRect = rectOf(backgroundFocus);

@@ -70,6 +70,8 @@ from the configured `--www` directory, with symbolic links confined to that dire
   item's context menu, play/pause/rewind/fast-forward drive the video. Virtual
   lists of thousands of channels work: the next row, already rendered past the
   fold, is the next stop, and a held arrow moves once per drawn frame.
+  A label cut off with an ellipsis in the focused item, such as a long channel
+  name, scrolls after a short pause so it can be read in full.
   Material checkboxes and radios keep native input focus, with the focus ring
   painted on their visible component even when the input itself is transparent.
   Up/Down can leave a native radio group; Left/Right retain native radio selection.
