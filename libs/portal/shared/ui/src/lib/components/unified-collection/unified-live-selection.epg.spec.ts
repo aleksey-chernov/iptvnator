@@ -171,6 +171,27 @@ describe('collection guide hydration', () => {
         expect(activeDetail()?.epgItems?.[0]?.title).toBe('Latest');
     });
 
+    it('asks the player to replay when the playing row is picked again', async () => {
+        const replay = jest.fn();
+        window.addEventListener('iptvnator:replay-active-channel', replay);
+        try {
+            const channel = buildLiveItem('xtream');
+            await selection.activate(channel);
+            expect(replay).not.toHaveBeenCalled();
+
+            await selection.activate(channel, true);
+            expect(replay).not.toHaveBeenCalled();
+
+            await selection.activate(channel);
+            expect(replay).toHaveBeenCalledTimes(1);
+        } finally {
+            window.removeEventListener(
+                'iptvnator:replay-active-channel',
+                replay
+            );
+        }
+    });
+
     it('keeps playback mounted when its guide rejects', async () => {
         resolver.loadEpgItems.mockRejectedValue(new Error('guide unavailable'));
         await selection.activate(buildLiveItem('xtream'));

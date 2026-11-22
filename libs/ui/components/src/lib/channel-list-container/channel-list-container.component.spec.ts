@@ -12,7 +12,11 @@ import { Store } from '@ngrx/store';
 import { BehaviorSubject, firstValueFrom, of, Subject } from 'rxjs';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
+import {
+    ChannelActions,
+    PlaylistActions,
+    selectActive,
+} from '@iptvnator/m3u-state';
 import {
     ParentalLockService,
     PlaylistsService,
@@ -446,6 +450,40 @@ describe('ChannelListContainerComponent', () => {
         } finally {
             fixture.destroy();
             jest.useRealTimers();
+        }
+    });
+
+    it('asks the player to replay when the playing channel is picked again', () => {
+        const playing = {
+            id: 'synthetic-playing',
+            url: 'https://media.example.test/synthetic-playing.m3u8',
+        } as Channel;
+        const store = TestBed.inject(Store) as unknown as {
+            selectSignal: jest.Mock;
+        };
+        store.selectSignal.mockImplementation((selector: unknown) =>
+            signal(selector === selectActive ? playing : undefined)
+        );
+        const component = TestBed.createComponent(
+            ChannelListContainerComponent
+        ).componentInstance;
+        const replay = jest.fn();
+        window.addEventListener('iptvnator:replay-active-channel', replay);
+        try {
+            component.onChannelSelected({
+                id: 'synthetic-other',
+                url: 'https://media.example.test/synthetic-other.m3u8',
+            } as Channel);
+            expect(replay).not.toHaveBeenCalled();
+
+            component.onChannelSelected({ ...playing });
+            component.onChannelPlaybackRequested({ ...playing });
+            expect(replay).toHaveBeenCalledTimes(2);
+        } finally {
+            window.removeEventListener(
+                'iptvnator:replay-active-channel',
+                replay
+            );
         }
     });
 

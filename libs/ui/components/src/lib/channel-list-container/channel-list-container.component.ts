@@ -573,16 +573,31 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      * Handles channel selection from any tab
      */
     onChannelSelected(channel: Channel): void {
+        this.requestReplayIfActive(channel);
         this.store.dispatch(ChannelActions.setActiveChannel({ channel }));
     }
 
     onChannelPlaybackRequested(channel: Channel): void {
+        this.requestReplayIfActive(channel);
         this.store.dispatch(
             ChannelActions.setActiveChannel({
                 channel,
                 startPlayback: true,
             })
         );
+    }
+
+    /**
+     * Picking the channel that is already playing changes nothing in the
+     * store, so the player would not react. Tell it explicitly: the Android
+     * TV shell reopens it in the built-in player (e.g. after Back from it).
+     */
+    private requestReplayIfActive(channel: Channel): void {
+        if (channel?.url && channel.url === this.activeChannelUrl()) {
+            window.dispatchEvent(
+                new CustomEvent('iptvnator:replay-active-channel')
+            );
+        }
     }
 
     /**

@@ -122,6 +122,25 @@ describe('returning from the Android live player', () => {
         expect(playRequests()).toEqual([playback.streamUrl, next]);
     });
 
+    it('reopens the playing stream in Media3 when its list picks it again', async () => {
+        await fixture.whenStable();
+        fixture.componentInstance.androidPlayback.returnToWeb();
+        fixture.detectChanges();
+        postMessage.mockClear();
+
+        window.dispatchEvent(
+            new CustomEvent('iptvnator:replay-active-channel')
+        );
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const playRequests = postMessage.mock.calls
+            .map(([message]) => JSON.parse(message))
+            .filter(([command]) => command === 'playNative');
+        expect(playRequests).toHaveLength(1);
+        expect(playRequests[0][2]).toMatchObject({ url: playback.streamUrl });
+    });
+
     afterEach(() => {
         fixture?.destroy();
         Reflect.deleteProperty(window, 'TvShell');

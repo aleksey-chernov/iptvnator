@@ -188,6 +188,12 @@ export function createUnifiedLiveSelection(options: {
             }
             if (isAutoOpen) {
                 options.onAutoOpenHandled();
+            } else {
+                // Picking the row already on screen again: the Android TV
+                // shell reopens it in the built-in player (e.g. after Back).
+                window.dispatchEvent(
+                    new CustomEvent('iptvnator:replay-active-channel')
+                );
             }
             return;
         }

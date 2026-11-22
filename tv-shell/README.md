@@ -116,9 +116,9 @@ features in IPTVnator).
 
 Go to **Settings → General → Open Android app settings** and turn on
 **Enable built-in player (experimental)**. A channel or video you pick then
-opens in it straight away; back in the app, **Try built-in player** in the
-video area opens it again, and **Return to web player** stays on the web
-engine for that stream. The built-in player starts at
+opens in it straight away; back in the app, OK on the channel that is still
+selected or **Try built-in player** in the video area opens it again, and
+**Return to web player** stays on the web engine for that stream. The built-in player starts at
 the current app volume. If muted, the web player restores the previous audible
 level when you unmute after switching back. Back returns to the same page, with
 the focus on the channel that is playing.
