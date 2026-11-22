@@ -197,6 +197,58 @@ if (playable) {
     });
     check(reset === 'ok', 'video.js still resets without its seek bar: ' + reset);
 }
+
+console.log('6. the built-in player hand-off, with the bridge driven as MainActivity drives it');
+// A second context with the Android bridge in place and the built-in player enabled.
+const tvContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+await tvContext.addInitScript(() => {
+    window.__posted = [];
+    window.TvShell = { postMessage: (message) => { try { window.__posted.push(JSON.parse(message)); } catch (e) { /* not JSON */ } } };
+    window.iptvnatorAndroidPlaybackEnabled = true;
+});
+const tv = await tvContext.newPage();
+await tv.goto('http://127.0.0.1:43330/workspace/sources', { waitUntil: 'networkidle' });
+await tv.waitForTimeout(800);
+await tv.getByRole('button', { name: /Add M3U/i }).click();
+await tv.waitForTimeout(600);
+await tv.locator('mat-dialog-container input').nth(0).fill('http://127.0.0.1:43331/sample.m3u');
+await tv.locator('mat-dialog-container').getByRole('button', { name: /Add playlist/i }).click();
+await tv.waitForTimeout(2500);
+const tvFocused = () => tv.evaluate(() => window.__tvShell.state().active);
+const tvKey = async (k, delay = 150) => { await tv.keyboard.press(k); await tv.waitForTimeout(delay); return tvFocused(); };
+const plays = () => tv.evaluate(() => window.__posted.filter((m) => m[0] === 'playNative').map((m) => m[2]));
+// What MainActivity does around the built-in player: the page goes to the background, the
+// WebView moves its focus on resume, the player's result arrives.
+async function nativeRoundTrip(whileAway) {
+    await tv.evaluate(() => window.__tvShell.setForeground(false));
+    if (whileAway) await tv.evaluate(whileAway);
+    await tv.evaluate(() => {
+        document.querySelector('a,button').focus();
+        window.__tvShell.setForeground(true);
+        const id = window.__posted.filter((m) => m[0] === 'playNative').pop()?.[1];
+        window.dispatchEvent(new CustomEvent('iptvnator:android-playback-result', { detail: { id, result:
+            { positionMs: 0, durationMs: 0, playedMs: 5000, savedAt: 0, started: true, ended: false, failed: false } } }));
+    });
+    await tv.waitForTimeout(1000);
+}
+const rowName = () => tv.evaluate(() => document.activeElement?.querySelector('.channel-name')?.textContent.trim());
+for (let i = 0; i < 40 && !/button\.channel-content/.test((await tvFocused()) || ''); i++) {
+    await tvKey(['ArrowLeft', 'ArrowDown', 'ArrowRight'][i % 3]);
+}
+await tvKey('ArrowDown');
+const picked = await rowName();
+await tvKey('Enter', 1500);
+check((await plays()).length === 1, 'OK opens the channel in the built-in player straight away');
+await nativeRoundTrip();
+check(await rowName() === picked, 'back from the built-in player, the focus is on the channel again: ' + await rowName());
+// The channel changes while the built-in player is up: Back lands on the one now playing.
+await nativeRoundTrip(() => {
+    const rows = [...document.querySelectorAll('button.channel-content')];
+    rows[rows.indexOf(document.activeElement) + 1].click();
+});
+const playing = await tv.evaluate(() => document.querySelector('.channel-list-item.active .channel-name')?.textContent.trim());
+check(!!playing && playing !== picked && await rowName() === playing, 'the focus follows the channel now playing: ' + await rowName());
+await tvContext.close();
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exitCode = failures ? 1 : 0;
 await browser.close();

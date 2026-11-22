@@ -47,6 +47,8 @@
     var lastMediaTitle = null;
     var currentVideo = null;
     var foreground = true;
+    var backgroundFocus = null; // what had focus when the app went to the background
+    var backgroundPlaying = null; // the playing channel's row then, if the list shows one
     var navDepth = 0;
     var exitArmedUntil = 0;
     var lastArrowAt = 0;
@@ -1022,12 +1024,63 @@
 
     api.setForeground = function (on) {
         foreground = !!on;
-        if (foreground) return;
+        if (foreground) {
+            restoreBackgroundFocus();
+            return;
+        }
+        var active = document.activeElement;
+        backgroundFocus = active && active !== document.body && active.nodeType === 1 ? active : null;
+        if (backgroundFocus) lastRect = rectOf(backgroundFocus);
+        backgroundPlaying = playingChannelName();
         document.querySelectorAll('video,audio').forEach(function (media) { media.pause(); });
         // Unload cross-origin trailers immediately, before the dialog's closing animation.
         document.querySelectorAll('app-trailer-dialog iframe').forEach(function (frame) { frame.removeAttribute('src'); });
         document.querySelectorAll('app-trailer-dialog [data-test-id="trailer-dialog-close"]').forEach(function (button) { button.click(); });
     };
+
+    /**
+     * Back from another Activity (the built-in player, settings, a file picker): put the focus
+     * back where it was. The WebView or the app can move it while resuming (a live session
+     * ending re-renders the player), which left the D-pad at the top of the nav rail.
+     */
+    /** The name of the channel the list marks as playing, or null. */
+    function playingChannelName() {
+        var name = document.querySelector('.channel-list-item.active .channel-name');
+        return name ? name.textContent.trim() : null;
+    }
+
+    function restoreBackgroundFocus() {
+        var target = backgroundFocus;
+        var playingBefore = backgroundPlaying;
+        backgroundFocus = backgroundPlaying = null;
+        if (!target) return;
+        // The channel changed meanwhile (the built-in player switched it): land on the row of the
+        // channel now playing (the list marks it active), not the one OK was pressed on.
+        function playingRow() {
+            if (!target.closest || !target.closest('.channel-list-item')) return null;
+            var playing = playingChannelName();
+            if (!playing || playing === playingBefore) return null;
+            var row = document.querySelector('.channel-list-item.active button.channel-content');
+            return row && row !== target && row.isConnected && isShown(row) ? row : null;
+        }
+        // A key pressed meanwhile is the user moving on: never pull the focus back after it.
+        var moved = false;
+        function onKey() { moved = true; }
+        document.addEventListener('keydown', onKey, true);
+        setTimeout(function () { document.removeEventListener('keydown', onKey, true); }, 450);
+        function apply() {
+            if (!foreground || moved) return;
+            target = playingRow() || target;
+            var active = document.activeElement;
+            if (active === target) return;
+            // Something the app opened meanwhile (a dialog, a menu) keeps the focus.
+            if (active && active !== document.body && active.closest('.cdk-overlay-pane')) return;
+            if (target.isConnected && isVisible(target) && !isDisabled(target)) setFocus(target, { silent: true });
+            else focusFirst(); // the row was recycled: closest to where it was (lastRect)
+        }
+        setTimeout(apply, 50);
+        setTimeout(apply, 400);
+    }
 
     /** Media keys from the remote. */
     api.media = function (action) {

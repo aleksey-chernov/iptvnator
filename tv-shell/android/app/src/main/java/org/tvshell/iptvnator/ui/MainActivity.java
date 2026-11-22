@@ -203,6 +203,10 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
+        // Off: with it, every requestFocus() (resume after the built-in player, a closed dialog)
+        // moved the page focus to the first element, the top of the nav rail. tv.js places the
+        // initial focus itself and keeps the page's focus across resumes.
+        s.setNeedInitialFocus(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
