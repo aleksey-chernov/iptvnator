@@ -101,6 +101,7 @@ import {
     PortalEmptyStateComponent,
 } from '@iptvnator/portal/shared/ui';
 import {
+    ANDROID_CHANNEL_SWITCHING,
     AudioPlayerComponent,
     buildCatchupTimelineSegments,
     FULLSCREEN_CHANNEL_PANEL,
@@ -229,6 +230,8 @@ function isInsideScrollableRegion(
         },
         M3uEpgGuideSourceService,
         { provide: EPG_GUIDE_SOURCE, useExisting: M3uEpgGuideSourceService },
+        // Up/Down in the Android built-in player zap through this list.
+        { provide: ANDROID_CHANNEL_SWITCHING, useValue: true },
     ],
     templateUrl: './video-player.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -1002,6 +1005,12 @@ export class VideoPlayerComponent
         this.getPlaylistUrlAsParam();
         this.registerHeaderShortcut();
 
+        // Android TV shell: Up/Down in the built-in player switch channels.
+        window.addEventListener(
+            'iptvnator:android-channel-change',
+            this.onAndroidChannelChange
+        );
+
         // Setup remote control channel change listener (Electron only)
         const remoteControl = this.remoteControlBridge;
         if (remoteControl?.onChannelChange) {
@@ -1114,7 +1123,21 @@ export class VideoPlayerComponent
             });
     }
 
+    private readonly onAndroidChannelChange = (event: Event): void => {
+        const direction = (event as CustomEvent).detail?.direction;
+        if (
+            (direction === 'up' || direction === 'down') &&
+            this.activeChannel()
+        ) {
+            this.handleRemoteChannelChange(direction);
+        }
+    };
+
     ngOnDestroy(): void {
+        window.removeEventListener(
+            'iptvnator:android-channel-change',
+            this.onAndroidChannelChange
+        );
         this.workspaceHeaderContext.clearAction(M3U_EPG_GUIDE_HEADER_ACTION_ID);
         this.unsubscribeRemoteChannelChange?.();
         this.unsubscribeRemoteCommand?.();

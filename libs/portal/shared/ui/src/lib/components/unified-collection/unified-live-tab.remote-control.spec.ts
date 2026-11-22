@@ -257,6 +257,32 @@ describe('UnifiedLiveTabComponent remote control', () => {
         }
     );
 
+    it('switches channels for the Android built-in player without remote-control support', async () => {
+        supportsRemoteControl = false;
+        await configure();
+        await setItems([
+            buildItem('xtream::pl-1::2', 'Bravo'),
+            buildItem('xtream::pl-1::1', 'Alpha'),
+            buildItem('xtream::pl-1::3', 'Charlie'),
+        ]);
+        await activate('xtream::pl-1::1');
+
+        for (const [direction, expectedUid] of [
+            ['down', 'xtream::pl-1::2'],
+            ['up', 'xtream::pl-1::1'],
+            ['up', 'xtream::pl-1::3'],
+        ] as const) {
+            window.dispatchEvent(
+                new CustomEvent('iptvnator:android-channel-change', {
+                    detail: { direction },
+                })
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(component.activeUid()).toBe(expectedUid);
+        }
+    });
+
     it('wraps upward from the first visible channel to the last', async () => {
         await configure();
         await setItems([

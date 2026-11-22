@@ -278,6 +278,32 @@ check(await tv.evaluate(() => document.activeElement.contains(window.__longRow))
 await tv.waitForTimeout(1200);
 label = await nameState();
 check(label.scrolling && label.x > 0, 'it scrolls again back from the built-in player: ' + JSON.stringify(label));
+
+console.log('8. Up/Down in the built-in player switch to the neighbouring channel of the list');
+// MainActivity on Up/Down: the player's result first, then the channel change.
+async function zap(direction) {
+    await tv.evaluate((direction) => {
+        window.__tvShell.setForeground(false);
+        window.__tvShell.setForeground(true);
+        const id = window.__posted.filter((m) => m[0] === 'playNative').pop()?.[1];
+        window.dispatchEvent(new CustomEvent('iptvnator:android-playback-result', { detail: { id, result:
+            { positionMs: 0, durationMs: 0, playedMs: 5000, savedAt: 0, started: true, ended: false, failed: false } } }));
+        window.dispatchEvent(new CustomEvent('iptvnator:android-channel-change', { detail: { direction } }));
+    }, direction);
+    await tv.waitForTimeout(1500);
+    return (await plays()).pop();
+}
+await tvKey('ArrowDown', 300);
+await tvKey('Enter', 1500);
+const start = (await plays()).pop();
+check(start.channelSwitching === true && !!start.title, 'a live channel from the list opens switchable, with its name: ' + start.title);
+const down = await zap('down');
+check(down.url !== start.url && down.channelSwitching === true, 'Down opens the next channel: ' + down.title);
+const up = await zap('up');
+check(up.url === start.url, 'Up goes back to the previous one: ' + up.title);
+await nativeRoundTrip();
+const landed = await rowName();
+check(!!landed && landed.endsWith(up.title), 'Back lands on the channel now playing: ' + landed);
 await tvContext.close();
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exitCode = failures ? 1 : 0;

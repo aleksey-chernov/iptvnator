@@ -2,12 +2,13 @@ import { ControlsVolume } from '../player-controls/controls-volume';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ParentalLockService } from '@iptvnator/services';
+import { ANDROID_CHANNEL_SWITCHING } from './android-channel-switching';
 import { AndroidTvPlayback } from './android-tv-playback';
 
 @Component({ template: '' })
 class RenderHost {}
 
-function setup() {
+function setup({ channelSwitching = false } = {}) {
     const postMessage = jest.fn();
     const parentalLock = signal(false);
     TestBed.configureTestingModule({
@@ -16,6 +17,9 @@ function setup() {
                 provide: ParentalLockService,
                 useValue: { enabled: parentalLock },
             },
+            ...(channelSwitching
+                ? [{ provide: ANDROID_CHANNEL_SWITCHING, useValue: true }]
+                : []),
         ],
     });
     const shell = { postMessage };
@@ -145,6 +149,41 @@ it('keeps an attempt across Android settings refreshes and retires it for a new 
         clear();
     }
 });
+
+it.each([
+    [false, true, false],
+    [true, false, false],
+    [true, true, true],
+])(
+    'sends the title, and channel switching only for live streams of a switching host (host %s, live %s)',
+    (channelSwitching, live, expected) => {
+        const { clear, fixture, playback, postMessage, surface } = setup({
+            channelSwitching,
+        });
+        try {
+            playback.open(
+                {
+                    streamUrl: 'https://media.example.test/synthetic-live.m3u8',
+                    title: 'Synthetic channel',
+                },
+                live,
+                0,
+                false,
+                surface
+            );
+            fixture.detectChanges();
+            const [, , request] = JSON.parse(
+                postMessage.mock.lastCall?.[0] as string
+            );
+            expect(request).toMatchObject({
+                title: 'Synthetic channel',
+                channelSwitching: expected,
+            });
+        } finally {
+            clear();
+        }
+    }
+);
 
 it('keeps a failed attempt only for an explicit return to the same web player', () => {
     const { clear, playback, open, reply, token } = setup();

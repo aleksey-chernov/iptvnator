@@ -15,6 +15,7 @@ import { ParentalLockService } from '@iptvnator/services';
 import { sourceProfileName } from '@iptvnator/services/source-sync/connection';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { ANDROID_CHANNEL_SWITCHING } from './android-channel-switching';
 import {
     persistVolume,
     readLastAudibleVolume,
@@ -57,6 +58,8 @@ export class AndroidTvPlayback {
     private readonly window = inject(DOCUMENT)
         .defaultView as AndroidWindow | null;
     private readonly injector = inject(Injector);
+    private readonly channelSwitching =
+        inject(ANDROID_CHANNEL_SWITCHING, { optional: true }) === true;
     private readonly parentalLock = this.window?.TvShell?.postMessage
         ? inject(ParentalLockService)
         : null;
@@ -318,6 +321,9 @@ export class AndroidTvPlayback {
                         id,
                         {
                             url: playback.streamUrl,
+                            // Shown briefly by the player when it starts.
+                            title: playback.title,
+                            channelSwitching: live && this.channelSwitching,
                             hls: isHlsManifest(
                                 decodeURIComponent(
                                     new URL(playback.streamUrl).pathname

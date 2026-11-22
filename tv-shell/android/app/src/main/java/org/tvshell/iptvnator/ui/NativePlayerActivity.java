@@ -6,8 +6,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageButton;
+import android.widget.TextView;
 
 import androidx.annotation.OptIn;
 import androidx.core.view.WindowCompat;
@@ -76,6 +78,10 @@ public final class NativePlayerActivity extends Activity {
     private boolean seedCaptions;
     private TrackSelectionParameters trackPreferences;
     private String requestId;
+    /** Live TV started from a channel list: Up/Down switch to the neighbouring channel. */
+    private boolean channelSwitching;
+    /** "up" or "down" when the player closes to switch to the neighbouring channel. */
+    private String zap;
     private final Handler checkpointHandler = new Handler(Looper.getMainLooper());
     private final Runnable cacheCheckpoint = new Runnable() {
         @Override
@@ -134,7 +140,15 @@ public final class NativePlayerActivity extends Activity {
         updateMuteButton();
         view.setShowRewindButton(!live);
         view.setShowFastForwardButton(!live);
+        channelSwitching = live && getIntent().getBooleanExtra("channelSwitching", false);
+        if (channelSwitching) {
+            // Start on the picture: Up/Down switch channels straight away, the channel banner says
+            // what is on, and OK still brings the controls up.
+            view.setControllerAutoShow(false);
+            view.hideController();
+        }
         view.requestFocus();
+        showTitle(getIntent().getStringExtra("title"));
     }
 
     @Override
@@ -423,9 +437,38 @@ public final class NativePlayerActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (handleChannelKey(event)) return true;
         if (view != null && findViewById(R.id.native_controls).hasFocus()) view.showController();
         if (controls != null && controls.handleKeyEvent(event)) return true;
         return handleExitKey(event) || super.dispatchKeyEvent(event);
+    }
+
+    /**
+     * Live TV started from a channel list: Up/Down (and CH+/CH- where the remote has them) switch
+     * to the previous/next channel of that list. The page picks the channel and opens it here
+     * again. While the controls are on screen, Up/Down keep moving through them.
+     */
+    private boolean handleChannelKey(KeyEvent event) {
+        if (!channelSwitching) return false;
+        int code = event.getKeyCode();
+        boolean channelKey = code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_CHANNEL_DOWN;
+        boolean dpad = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN;
+        if (!channelKey && !dpad) return false;
+        if (dpad && view != null && view.isControllerFullyVisible()) return false;
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && zap == null && !isFinishing()) {
+            zap = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_CHANNEL_UP ? "up" : "down";
+            finish();
+        }
+        return true;
+    }
+
+    /** The channel name for a few seconds, so a switch with Up/Down says where it landed. */
+    private void showTitle(String title) {
+        TextView banner = findViewById(R.id.native_title);
+        if (banner == null || title == null || title.trim().isEmpty()) return;
+        banner.setText(title.trim());
+        banner.setVisibility(View.VISIBLE);
+        banner.postDelayed(() -> banner.setVisibility(View.GONE), 3500);
     }
 
     private boolean handleExitKey(KeyEvent event) {
@@ -447,10 +490,12 @@ public final class NativePlayerActivity extends Activity {
                 new NativePlaybackCheckpoints(this).saveResult(content, requestId, result);
             }
         }
+        if (zap != null) result.putExtra("zap", zap);
         setResult(RESULT_OK, result);
         // Android can route media buttons to this session until onStop runs.
         releaseMediaSession();
         super.finish();
+        if (zap != null) overridePendingTransition(0, 0); // straight on to the next channel
     }
 
     static Intent takeCheckpoint(String id) {

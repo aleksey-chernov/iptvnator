@@ -87,6 +87,10 @@ public class MainActivity extends Activity {
     private Runnable pendingNativePlaybackResult;
     private final WebFileChooser fileChooser = new WebFileChooser(this);
     private FrameLayout root;
+    /** Black cover over the page while Up/Down hands over to the next channel's player. */
+    private View zapCover;
+    private boolean zapping;
+    private final Runnable endZap = this::endZap;
     private View splash;
     private View errorPanel;
     private TextView errorText;
@@ -677,6 +681,30 @@ public class MainActivity extends Activity {
         hideCustomView();
         startActivityForResult(intent.putExtra("requestId", id)
             .putExtra("checkpointContent", nativePlaybackContent), NATIVE_PLAYBACK_REQUEST);
+        if (zapping) overridePendingTransition(0, 0);
+    }
+
+    private void startZap() {
+        zapping = true;
+        if (zapCover == null) {
+            zapCover = new View(this);
+            zapCover.setBackgroundColor(Color.BLACK);
+            zapCover.setClickable(true);
+            root.addView(zapCover, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        zapCover.bringToFront();
+        zapCover.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(endZap);
+        // The next channel's player covers the page; if it does not come (a stream only the
+        // web player can play), show the page again.
+        handler.postDelayed(endZap, 4000);
+    }
+
+    private void endZap() {
+        handler.removeCallbacks(endZap);
+        zapping = false;
+        if (zapCover != null) zapCover.setVisibility(View.GONE);
     }
 
     private void replyToNativePlayback(String id, Intent result) {
@@ -879,9 +907,20 @@ public class MainActivity extends Activity {
             Intent fallback = id == null ? null : NativePlayerActivity.takeCheckpoint(id);
             Intent result = resultCode == RESULT_OK && data != null ? data : fallback;
             if (result == fallback) nativePlaybackCheckpoints.saveResult(content, id, result);
+            String zap = data == null ? null : data.getStringExtra("zap");
+            if (!"up".equals(zap) && !"down".equals(zap)) zap = null;
             if (id != null && nativePlaybackDocumentCurrent) {
+                String direction = zap;
+                if (direction != null) startZap();
                 // Autoplay can start from the result handler as soon as it runs.
-                pendingNativePlaybackResult = () -> replyToNativePlayback(id, result);
+                pendingNativePlaybackResult = () -> {
+                    replyToNativePlayback(id, result);
+                    // The page picks the neighbouring channel; autoplay opens it natively again.
+                    if (direction != null) {
+                        js("window.dispatchEvent(new CustomEvent('iptvnator:android-channel-change',{detail:{direction:'"
+                            + direction + "'}}))");
+                    }
+                };
             }
             if (resumed) {
                 deliverNativePlaybackResult();
@@ -892,6 +931,13 @@ public class MainActivity extends Activity {
         if (!fileChooser.onActivityResult(requestCode, resultCode, data)) {
             super.onActivityResult(requestCode, resultCode, data);
         }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // The next channel's player is on screen: the page under it can show again.
+        if (zapping) endZap();
     }
 
     @Override

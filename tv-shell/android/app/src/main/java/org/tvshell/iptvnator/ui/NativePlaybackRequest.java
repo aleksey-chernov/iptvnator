@@ -43,6 +43,12 @@ final class NativePlaybackRequest {
 
     private NativePlaybackRequest() {}
 
+    /** The channel or title name, shown briefly by the player: one line of printable text. */
+    private static String title(Object value) {
+        String title = text(value).replaceAll("\\p{Cntrl}", " ").trim();
+        return title.length() > 200 ? title.substring(0, 200) : title;
+    }
+
     @OptIn(markerClass = UnstableApi.class)
     static Intent toIntent(Context context, Object payload) {
         if (!(payload instanceof Map<?, ?>)) return null;
@@ -67,6 +73,8 @@ final class NativePlaybackRequest {
         }
         return new Intent(context, NativePlayerActivity.class)
             .putExtra("url", stream.toString())
+            .putExtra("title", title(request.get("title")))
+            .putExtra("channelSwitching", Boolean.TRUE.equals(request.get("channelSwitching")))
             .putExtra("hls", hls)
             .putExtra("live", Boolean.TRUE.equals(request.get("live")))
             .putExtra("captions", Boolean.TRUE.equals(request.get("captions")))

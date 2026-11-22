@@ -45,6 +45,7 @@ import {
     routeParamSignal,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
+import { ANDROID_CHANNEL_SWITCHING } from '@iptvnator/ui/playback';
 import {
     CollectionLoadRequest,
     CollectionMode,
@@ -81,7 +82,11 @@ import { UnifiedCollectionDetailDirective } from './unified-collection-detail.di
     templateUrl: './unified-collection-page.component.html',
     styleUrl: './unified-collection-page.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    providers: [UnifiedCollectionDataService],
+    providers: [
+        UnifiedCollectionDataService,
+        // Its live tab switches channels for Up/Down in the Android built-in player.
+        { provide: ANDROID_CHANNEL_SWITCHING, useValue: true },
+    ],
     imports: [
         ChannelListSkeletonComponent,
         EmptyStateComponent,

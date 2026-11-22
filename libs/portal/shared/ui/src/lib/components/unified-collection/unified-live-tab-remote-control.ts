@@ -38,13 +38,51 @@ export interface UnifiedLiveRemoteControlHost {
  * Must run in an injection context (the hosting component's constructor).
  * Subscribes to remote channel commands, publishes status snapshots, and
  * resets the remote status when the tab is destroyed so the remote never
- * keeps advertising a live view that no longer exists.
+ * keeps advertising a live view that no longer exists. Channel up/down from
+ * the Android TV shell's built-in player is handled on every runtime.
  */
 export function setupUnifiedLiveTabRemoteControl(
     host: UnifiedLiveRemoteControlHost
 ): void {
     const runtime = inject(RuntimeCapabilitiesService);
     const destroyRef = inject(DestroyRef);
+
+    const changeChannel = (direction: 'up' | 'down') => {
+        const activeUid = host.activeUid();
+        if (!activeUid) {
+            return;
+        }
+
+        const nextChannel = getAdjacentChannelItem(
+            host
+                .visibleChannels()
+                .filter((channel) => !isCatalogUnavailable(channel)),
+            activeUid,
+            direction,
+            (channel) => channel.uid
+        );
+        if (nextChannel) {
+            host.playChannel(nextChannel);
+        }
+    };
+
+    // Android TV shell: Up/Down in the built-in player switch channels.
+    const onAndroidChannelChange = (event: Event) => {
+        const direction = (event as CustomEvent).detail?.direction;
+        if (direction === 'up' || direction === 'down') {
+            changeChannel(direction);
+        }
+    };
+    window.addEventListener(
+        'iptvnator:android-channel-change',
+        onAndroidChannelChange
+    );
+    destroyRef.onDestroy(() =>
+        window.removeEventListener(
+            'iptvnator:android-channel-change',
+            onAndroidChannelChange
+        )
+    );
 
     if (!runtime.supportsRemoteControl) {
         return;
@@ -59,24 +97,9 @@ export function setupUnifiedLiveTabRemoteControl(
         return;
     }
 
-    const unsubscribeChannelChange = bridge.onChannelChange((data) => {
-        const activeUid = host.activeUid();
-        if (!activeUid) {
-            return;
-        }
-
-        const nextChannel = getAdjacentChannelItem(
-            host
-                .visibleChannels()
-                .filter((channel) => !isCatalogUnavailable(channel)),
-            activeUid,
-            data.direction,
-            (channel) => channel.uid
-        );
-        if (nextChannel) {
-            host.playChannel(nextChannel);
-        }
-    });
+    const unsubscribeChannelChange = bridge.onChannelChange((data) =>
+        changeChannel(data.direction)
+    );
 
     const unsubscribeCommand = bridge.onRemoteControlCommand((command) => {
         if (command.type !== 'channel-select-number' || !command.number) {

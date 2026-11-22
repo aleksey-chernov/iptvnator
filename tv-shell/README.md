@@ -153,6 +153,13 @@ when you leave, including after seeking. Open the web player to use the channel
 and episode lists. You can
 still explicitly open a stream in an installed external player.
 
+Live TV started from a channel list (M3U channels and groups, Favorites and
+Recent) opens on the bare picture with the channel name shown for a few
+seconds. There Up/Down, and CH+/CH− on remotes that have them, switch to the
+previous or next channel of that list; OK brings the controls up, and while
+they are on screen Up/Down move through them as above. Back returns to the list
+on the channel that is playing.
+
 For device testing, compare one ordinary HLS stream, a TS or MKV stream the
 web player struggles with, and a VOD title with a resume position. Check first
 picture and sound, play/pause on the remote, track selection, Back, Home and
@@ -267,6 +274,7 @@ includes the matching FFmpeg source archive with its artifacts.
 | Back | close dialog/menu → leave fullscreen → previous page → (twice) exit the app; **hold**: IPTVnator settings (remotes without a Menu key) |
 | Menu | context menu of the focused item; on the picture: open the stream in VLC; **long press**: IPTVnator settings. The HDMI-CEC context-menu key and Y on a game controller do the same |
 | ▶⏸ ⏪ ⏩ | play/pause, −15 s, +30 s |
+| ▲ ▼ CH+ CH− | in the built-in player, on live TV from a channel list with the controls hidden: previous / next channel |
 
 A physical keyboard can edit a D-pad-focused text field directly. Left and
 Right adjust the focused timeline or volume slider in fullscreen. Right
