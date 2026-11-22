@@ -21,6 +21,9 @@ const adb = (...args) => execFileSync(join(process.env.ANDROID_HOME, 'platform-t
 const dumpLayout = () => adb('exec-out', 'uiautomator', 'dump', '--compressed', '/dev/tty');
 const topActivity = () => adb('shell', 'dumpsys', 'activity', 'activities')
     .split('\n').find((line) => line.includes('topResumedActivity')) || '';
+// Playback ends when the player is covered (onStop), shortly after Home or Recents: a see-through
+// overlay such as the TV settings menu keeps it playing. Relaunch only once it has closed.
+const playerClosed = () => !adb('shell', 'dumpsys', 'activity', 'activities').includes('.ui.NativePlayerActivity');
 
 // Dismiss Android's one-time immersive mode tutorial on the test emulator.
 const immersive = adb('shell', 'settings', 'get', 'secure', 'immersive_mode_confirmations').trim();
@@ -291,6 +294,7 @@ try {
         const top = topActivity();
         return Boolean(top) && !top.includes(app);
     }).toBe(true);
+    await expect.poll(playerClosed).toBe(true);
     adb('shell', 'am', 'start', '-a', 'android.intent.action.MAIN',
         '-c', 'android.intent.category.LAUNCHER', '-n', `${app}/.ui.MainActivity`);
     await expect.poll(topActivity).toContain('.ui.MainActivity');
@@ -310,6 +314,7 @@ try {
     await delay(3000);
     adb('shell', 'input', 'keyevent', 'KEYCODE_APP_SWITCH');
     await expect.poll(topActivity).not.toContain(app);
+    await expect.poll(playerClosed).toBe(true);
     // Leave Overview before relaunching: its scaled task card has different touch coordinates.
     adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
     adb('shell', 'am', 'start', '-a', 'android.intent.action.MAIN',

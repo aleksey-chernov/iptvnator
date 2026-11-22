@@ -384,20 +384,19 @@ public final class NativePlayerActivity extends Activity {
         mediaSession = null;
     }
 
-    @Override
-    protected void onUserLeaveHint() {
-        super.onUserLeaveHint();
-        // Home can be followed by a launcher relaunch before onStop delivers the result.
-        if (!isFinishing()) finish();
-    }
-
+    /**
+     * Playback follows visibility, not focus. A see-through system overlay (the TV's picture and
+     * settings menu, a Google TV settings panel) only pauses this activity, so the picture keeps
+     * playing under it and the picture settings apply to it; Home or Recents cover it and stop it,
+     * which ends playback in onStop. Opening such an overlay also counts as "user leaving", so the
+     * leave hint cannot end playback by itself.
+     */
     @Override
     protected void onPause() {
         checkpointHandler.removeCallbacks(cacheCheckpoint);
         releaseMediaSession();
         if (player != null) {
             autoplay = player.getPlayWhenReady();
-            player.pause();
             if (!isFinishing() && ownsCheckpoint()) pausedCheckpoint = playbackResult();
         }
         super.onPause();

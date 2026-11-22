@@ -136,6 +136,9 @@ the current app volume. If muted, the web player restores the previous audible
 level when you unmute after switching back. Back returns to the same page, with
 the focus on the channel that is playing.
 Home ends native playback and keeps the position when you return to the app.
+A see-through system overlay, such as the TV's picture and settings menu, keeps
+it playing underneath, so picture settings like HDR modes can be adjusted while
+watching.
 When a series episode finishes, IPTVnator applies the series autoplay setting
 and starts the next eligible episode in the web player. Choose **Return to web
 player** to compare the two engines on the same stream.
