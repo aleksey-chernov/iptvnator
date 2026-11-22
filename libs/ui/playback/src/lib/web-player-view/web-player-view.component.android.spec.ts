@@ -97,6 +97,31 @@ describe('returning from the Android live player', () => {
         fixture.detectChanges();
     });
 
+    it('opens each newly selected stream in Media3 without a click, once', async () => {
+        await fixture.whenStable();
+        const playRequests = () =>
+            postMessage.mock.calls
+                .map(([message]) => JSON.parse(message))
+                .filter(([command]) => command === 'playNative')
+                .map(([, , request]) => request.url);
+        expect(playRequests()).toEqual([playback.streamUrl]);
+
+        fixture.componentInstance.androidPlayback.returnToWeb();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(playRequests()).toEqual([playback.streamUrl]);
+
+        const next = 'https://media.example.test/synthetic-next.m3u8';
+        fixture.componentRef.setInput('playback', {
+            ...playback,
+            streamUrl: next,
+        });
+        fixture.componentRef.setInput('streamUrl', next);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(playRequests()).toEqual([playback.streamUrl, next]);
+    });
+
     afterEach(() => {
         fixture?.destroy();
         Reflect.deleteProperty(window, 'TvShell');
@@ -171,6 +196,9 @@ describe('returning from the Android live player', () => {
             });
             fixture.detectChanges();
             expect(beginActivity).toHaveBeenCalledTimes(1);
+            // The initial live stream was auto-opened in Media3; only the
+            // explicit retry below is under test.
+            postMessage.mockClear();
 
             fixture.nativeElement
                 .querySelector('[data-tv-native-playback]')

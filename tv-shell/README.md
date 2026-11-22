@@ -115,9 +115,10 @@ features in IPTVnator).
 ## Trying the built-in player
 
 Go to **Settings → General → Open Android app settings** and turn on
-**Enable built-in player (experimental)**. Open a channel or start a
-video, then select **Try built-in player** in the video area. It is also
-available when the web engine reports an error. The built-in player starts at
+**Enable built-in player (experimental)**. A channel or video you pick then
+opens in it straight away; back in the app, **Try built-in player** in the
+video area opens it again, and **Return to web player** stays on the web
+engine for that stream. The built-in player starts at
 the current app volume. If muted, the web player restores the previous audible
 level when you unmute after switching back. Back returns to the same page.
 Home ends native playback and keeps the position when you return to the app.

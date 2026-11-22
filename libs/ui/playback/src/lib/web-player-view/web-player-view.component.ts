@@ -1,4 +1,5 @@
 import { AndroidTvPlayback } from './android-tv-playback';
+import { setupAndroidHandoff } from './web-player-android-handoff';
 import { SecondStreamFloatingDirective } from '../second-stream/second-stream-floating.directive';
 import { SecondStreamComponent } from '../second-stream/second-stream.component';
 import { WebPlayerActivity } from './web-player-activity';
@@ -339,6 +340,7 @@ export class WebPlayerViewComponent implements OnDestroy {
 
     constructor() {
         effect(() => this.activity.begin(this.playback()));
+        setupAndroidHandoff(this);
         effect(() => {
             const session = this.externalPlayback?.activeSession() ?? null;
             untracked(() => this.externalRecovery.observe(session));
