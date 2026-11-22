@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -82,6 +83,8 @@ public final class NativePlayerActivity extends Activity {
     private boolean channelSwitching;
     /** "up" or "down" when the player closes to switch to the neighbouring channel. */
     private String zap;
+    /** Keys pressed before this player opened (the OK that started it) are not for it. */
+    private final long openedAt = SystemClock.uptimeMillis();
     private final Handler checkpointHandler = new Handler(Looper.getMainLooper());
     private final Runnable cacheCheckpoint = new Runnable() {
         @Override
@@ -437,6 +440,9 @@ public final class NativePlayerActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        // The release (and repeats) of the OK or Up/Down that opened this player arrive here: they
+        // would bring the controls up with the focus on pause.
+        if (event.getDownTime() < openedAt) return true;
         if (handleChannelKey(event)) return true;
         if (view != null && findViewById(R.id.native_controls).hasFocus()) view.showController();
         if (controls != null && controls.handleKeyEvent(event)) return true;
