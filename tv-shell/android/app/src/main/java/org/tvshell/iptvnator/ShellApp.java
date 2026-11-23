@@ -4,14 +4,22 @@ import android.app.Application;
 import android.os.SystemClock;
 import android.util.Log;
 
+import org.tvshell.iptvnator.backend.DiagnosticRedactor;
+import org.tvshell.iptvnator.backend.epg.EpgService;
+import org.tvshell.iptvnator.epg.AndroidSqlDb;
+import org.tvshell.iptvnator.server.AndroidHttpFetcher;
 import org.tvshell.iptvnator.server.TvShellServer;
 
-/** Starts the embedded server as soon as the process exists. */
+/** Starts the embedded server (and the EPG store it serves) as soon as the process exists. */
 public class ShellApp extends Application {
 
     public static final String TAG = "TvShell";
 
+    private static final String EPG_DATABASE = "epg.db";
+
     private static TvShellServer server;
+    /** One per process: it outlives every TvShellServer/WebBackend a port switch replaces. */
+    private static EpgService epg;
     private static boolean fallbackPort;
     /** The remembered port is tried a few times: a collision with a short-lived socket clears quickly. */
     private static final int PREFERRED_PORT_ATTEMPTS = 3;
@@ -20,7 +28,27 @@ public class ShellApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        createEpg();
         ensureServer();
+    }
+
+    /**
+     * The constructor only starts the EPG executor: opening, migrating and cleaning the database
+     * run on that thread, never on the main thread. Its log lines are already redacted (hosts
+     * and counts only); they pass the redactor again because every native log line does.
+     */
+    private void createEpg() {
+        if (epg != null) return;
+        epg = new EpgService(
+            () -> AndroidSqlDb.open(getDatabasePath(EPG_DATABASE)),
+            () -> deleteDatabase(EPG_DATABASE),
+            new AndroidHttpFetcher(),
+            message -> Log.i(TAG, "EPG: " + DiagnosticRedactor.redact(message)));
+    }
+
+    /** The process-wide EPG store, created in {@link #onCreate()} before the first server. */
+    public static EpgService epg() {
+        return epg;
     }
 
     /**

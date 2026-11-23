@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.WebSettings;
@@ -21,6 +22,8 @@ import android.widget.Toast;
 import org.tvshell.iptvnator.Prefs;
 import org.tvshell.iptvnator.R;
 import org.tvshell.iptvnator.ShellApp;
+import org.tvshell.iptvnator.backend.DiagnosticRedactor;
+import org.tvshell.iptvnator.backend.epg.EpgService;
 import org.tvshell.iptvnator.server.TvShellServer;
 
 import java.util.List;
@@ -151,12 +154,37 @@ public class SettingsActivity extends Activity {
                         return;
                     }
                     new NativePlaybackCheckpoints(SettingsActivity.this).clear();
+                    resetEpg();
                     dataCleared = true;
                     Toast.makeText(SettingsActivity.this, R.string.reset_done, Toast.LENGTH_SHORT).show();
                 }
             })
             .setNegativeButton(R.string.external_prompt_cancel, null)
             .show();
+    }
+
+    /**
+     * Erases the on-device EPG store. reset() blocks until the new database is open, so it runs on
+     * its own thread; EPG routes answer 503 meanwhile and the reloaded page retries later. It
+     * catches Throwable: an Error escaping a background thread would take the whole app down.
+     */
+    private static void resetEpg() {
+        final EpgService epg = ShellApp.epg();
+        if (epg == null) return;
+        Thread thread = new Thread(() -> {
+            try {
+                epg.reset();
+                Log.i(ShellApp.TAG, DiagnosticRedactor.redact("EPG store erased"));
+            } catch (Throwable e) {
+                Log.w(ShellApp.TAG, DiagnosticRedactor.redact("EPG erase failed: " + e.getClass().getSimpleName()));
+            }
+        }, "epg-reset");
+        thread.setDaemon(true);
+        try {
+            thread.start();
+        } catch (OutOfMemoryError e) { // no memory for a thread: the old guide stays
+            Log.w(ShellApp.TAG, DiagnosticRedactor.redact("EPG erase could not start"));
+        }
     }
 
     private String diagnostics() {

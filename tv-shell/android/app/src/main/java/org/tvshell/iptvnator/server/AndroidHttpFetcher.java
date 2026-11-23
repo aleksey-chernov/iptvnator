@@ -18,7 +18,7 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-final class AndroidHttpFetcher extends HttpFetcher {
+public final class AndroidHttpFetcher extends HttpFetcher {
     @Override
     public Result testConnection(String url, Map<String, String> headers, int timeoutMs) throws ProviderException {
         URI target = URI.create(url).resolve("/");

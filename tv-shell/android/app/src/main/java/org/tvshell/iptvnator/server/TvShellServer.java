@@ -7,8 +7,11 @@ import android.util.Log;
 import org.tvshell.iptvnator.Prefs;
 import org.tvshell.iptvnator.ShellApp;
 import org.tvshell.iptvnator.backend.DiagnosticRedactor;
+import org.tvshell.iptvnator.backend.Json;
 import org.tvshell.iptvnator.backend.ShellSite;
 import org.tvshell.iptvnator.backend.WebBackend;
+import org.tvshell.iptvnator.backend.epg.EpgContract;
+import org.tvshell.iptvnator.backend.epg.EpgRoutes;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -25,7 +28,8 @@ import fi.iki.elonen.NanoHTTPD;
 /**
  * The loopback HTTP server the WebView talks to:
  * <ul>
- *   <li>{@code /api/*} → the embedded web backend ({@link WebBackend});</li>
+ *   <li>{@code /api/*} → the embedded web backend ({@link WebBackend}), including the
+ *       process-wide EPG store under {@code /api/v1/epg/*};</li>
  *   <li>everything else → the bundled PWA ({@link ShellSite}) from the APK assets.</li>
  * </ul>
  * Bound to 127.0.0.1 only. The port is fixed per device (see {@link Prefs})
@@ -39,6 +43,8 @@ public final class TvShellServer extends NanoHTTPD {
     private final int port;
     /** Same bound as the upstream web backend (express.json limit 16kb): only tiny JSON bodies are legitimate. */
     private static final long MAX_API_BODY_BYTES = 16 * 1024;
+    /** EPG keyed reads carry up to 2000 channel keys (EpgRoutes checks the same 256 KiB). */
+    private static final String EPG_API_PREFIX = "/api" + EpgContract.PREFIX;
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
     public TvShellServer(Context context, Prefs prefs, int port) {
@@ -51,7 +57,7 @@ public final class TvShellServer extends NanoHTTPD {
                 return readAsset(relativePath);
             }
         }, "/api", prefs.layoutWidth());
-        this.backend = new WebBackend(new AndroidHttpFetcher(), "/api");
+        this.backend = new WebBackend(new AndroidHttpFetcher(), "/api", ShellApp.epg());
         setAsyncRunner(new DefaultAsyncRunner() {
             @Override
             public void exec(ClientHandler handler) {
@@ -172,8 +178,9 @@ public final class TvShellServer extends NanoHTTPD {
                     if (declared < 0) {
                         return close(error(Response.Status.BAD_REQUEST, "invalid Content-Length"));
                     }
-                    if (declared > MAX_API_BODY_BYTES) {
-                        return close(error(Response.Status.PAYLOAD_TOO_LARGE, "request body too large"));
+                    boolean epg = uri.startsWith(EPG_API_PREFIX);
+                    if (declared > (epg ? EpgContract.BODY_BYTES : MAX_API_BODY_BYTES)) {
+                        return close(epg ? epgBodyTooLarge() : error(Response.Status.PAYLOAD_TOO_LARGE, "request body too large"));
                     }
                     // Not session.parseBody(): it spools any body of 1 KiB or more to a temp file and
                     // rethrows a failure there (full storage) as a bare java.lang.Error.
@@ -242,6 +249,14 @@ public final class TvShellServer extends NanoHTTPD {
     /** The body was not read: close the socket so NanoHTTPD does not parse it as the next keep-alive request. */
     private static Response close(Response response) {
         response.addHeader("Connection", "close");
+        return response;
+    }
+
+    /** The EPG routes' JSON error envelope (EmbeddedEpgErrorBody), as EpgRoutes answers it. */
+    private static Response epgBodyTooLarge() {
+        EpgRoutes.Answer answer = EpgRoutes.bodyTooLarge();
+        Response response = newFixedLengthResponse(status(answer.status), "application/json; charset=utf-8", Json.write(answer.body));
+        response.addHeader("Cache-Control", "no-store");
         return response;
     }
 
