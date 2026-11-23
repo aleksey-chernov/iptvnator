@@ -1,7 +1,6 @@
 package org.tvshell.iptvnator.backend;
 
 import java.io.ByteArrayOutputStream;
-import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.ConnectException;
@@ -31,7 +30,8 @@ import javax.net.ssl.SSLPeerUnverifiedException;
  * to five redirects (cross-protocol included, like the web backend's manual
  * redirect loop) and, like its ValidatedHttpClient, dropping Authorization,
  * Cookie, Proxy-Authorization, SN and Host when a redirect leaves the origin;
- * decoding gzip/deflate, with a per-request timeout.
+ * decoding gzip/deflate, with a per-request timeout. {@link #stream} hands a
+ * large body (an XMLTV guide) to a consumer instead of holding it.
  *
  * Failures are reported as {@link ProviderException}: an HTTP status with its
  * reason phrase, or a Node-style error code (ENOTFOUND, ECONNREFUSED,
@@ -60,51 +60,6 @@ public class HttpFetcher {
         }
     }
 
-    private static final class EncodedBody extends FilterInputStream {
-        private final long declared;
-        private final byte[] singleByte = new byte[1];
-        private long count;
-        private boolean eof;
-        private IOException failure;
-
-        EncodedBody(InputStream in, long declared) {
-            super(in);
-            this.declared = declared;
-        }
-
-        @Override
-        public int read() throws IOException {
-            return read(singleByte, 0, 1) == -1 ? -1 : singleByte[0] & 0xff;
-        }
-
-        @Override
-        public int read(byte[] buffer, int offset, int length) throws IOException {
-            try {
-                int read = super.read(buffer, offset, length);
-                if (read == -1) eof = true;
-                else count += read;
-                if (count > MAX_BODY_BYTES) throw new TooLargeException();
-                return read;
-            } catch (IOException e) {
-                failure = e;
-                throw e;
-            }
-        }
-
-        @Override
-        public int available() {
-            // Android's gzip decoder uses this to decide whether to try the next member.
-            return eof || count == declared ? 0 : 1;
-        }
-
-        void requireComplete() throws IOException {
-            if (failure != null) throw failure;
-            if ((declared >= 0 && count != declared) || (declared < 0 && !eof && read() != -1)) {
-                throw new IOException("Incomplete provider response");
-            }
-        }
-    }
-
     public static final class Result {
         public final int status;
         public final String body;
@@ -114,6 +69,20 @@ public class HttpFetcher {
             this.status = status;
             this.body = body;
             this.contentType = contentType;
+        }
+    }
+
+    /** Receives a 2xx body, Content-Encoding already decoded; reads as much of it as it needs. */
+    public interface BodyConsumer {
+        void accept(InputStream body, String contentType) throws Exception;
+    }
+
+    /** Whatever a {@link BodyConsumer} threw other than an IOException, passed on as its cause. */
+    public static final class ConsumerException extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        public ConsumerException(Exception cause) {
+            super(cause);
         }
     }
 
@@ -158,7 +127,75 @@ public class HttpFetcher {
         return get(url, headers, timeoutMs);
     }
 
+    /**
+     * GET {@code url} and hand the body to {@code consumer} as a stream, for answers too large to
+     * hold: the wire bytes are capped at {@code cap} instead of {@link #MAX_BODY_BYTES}, a declared
+     * length is not refused up front, and the body must be complete once the consumer returns.
+     * {@code cancel} (may be null) disconnects the connection from another thread.
+     */
+    public void stream(String url, Map<String, String> headers, int timeoutMs, long cap, Cancellable cancel,
+                       BodyConsumer consumer) throws ProviderException, ConsumerException {
+        RequestProgress progress = new RequestProgress();
+        try {
+            HttpURLConnection connection = open(url, headers, timeoutMs, progress, cancel);
+            try {
+                EncodedBody.consume(connection, encodingOf(connection), cap, consumer);
+            } finally {
+                if (cancel != null) cancel.detach(new ConnectionCloser(connection));
+                connection.disconnect();
+            }
+        } catch (ProviderException failure) {
+            failure.initialResponded |= progress.initialResponded;
+            throw failure;
+        }
+    }
+
     private Result fetch(String url, Map<String, String> headers, int timeoutMs, RequestProgress progress) throws ProviderException {
+        HttpURLConnection connection = open(url, headers, timeoutMs, progress, null);
+        try {
+            int status = connection.getResponseCode();
+            String contentType = connection.getContentType();
+            // Declared size first: an oversized answer is refused before a byte of it is read.
+            long declared = connection.getContentLengthLong();
+            if (declared > MAX_BODY_BYTES) throw tooLarge();
+            InputStream in = connection.getInputStream();
+            String encoding = encodingOf(connection);
+            boolean gzip = encoding.contains("gzip");
+            boolean compressed = gzip || encoding.contains("deflate");
+            try {
+                EncodedBody wire = compressed ? new EncodedBody(in, declared, MAX_BODY_BYTES) : null;
+                if (wire != null) in = gzip ? new GZIPInputStream(wire) : new InflaterInputStream(wire);
+                byte[] body = readAll(in, compressed ? -1 : declared, MAX_BODY_BYTES);
+                if (wire != null) wire.requireComplete();
+                return new Result(status, new String(body, charsetOf(contentType)), contentType);
+            } catch (TooLargeException e) {
+                throw tooLarge();
+            } finally {
+                try {
+                    in.close();
+                } catch (IOException ignored) {
+                    // ignore
+                }
+            }
+        } catch (IOException e) {
+            // Receiving headers is not a successful request when the body cannot be read.
+            throw mapNetworkError(e);
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static String encodingOf(HttpURLConnection connection) {
+        String encoding = connection.getContentEncoding();
+        return encoding == null ? "" : encoding.toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Connects, following redirects, and returns the connection of a 2xx answer with its body
+     * unread; the caller disconnects it. Every other hop is disconnected here.
+     */
+    private HttpURLConnection open(String url, Map<String, String> headers, int timeoutMs, RequestProgress progress,
+                                   Cancellable cancel) throws ProviderException {
         Set<String> visited = new HashSet<String>();
         String current = url;
         for (int redirects = 0; ; redirects++) {
@@ -176,7 +213,15 @@ public class HttpFetcher {
             } catch (IOException e) {
                 throw mapNetworkError(e);
             }
+            boolean keep = false;
             try {
+                if (cancel != null) {
+                    try {
+                        cancel.attach(new ConnectionCloser(connection));
+                    } catch (Cancellable.CancelledException e) {
+                        throw new ProviderException("Cancelled", "ERR_CANCELLED");
+                    }
+                }
                 connection.setInstanceFollowRedirects(false);
                 connection.setConnectTimeout(timeoutMs);
                 connection.setReadTimeout(timeoutMs);
@@ -228,40 +273,13 @@ public class HttpFetcher {
                     }
                     throw new ProviderException(status, reason == null || reason.isEmpty() ? "HTTP " + status : reason);
                 }
-                String contentType = connection.getContentType();
-                // Declared size first: an oversized answer is refused before a byte of it is read.
-                long declared = connection.getContentLengthLong();
-                if (declared > MAX_BODY_BYTES) throw tooLarge();
-                InputStream in;
-                try {
-                    in = connection.getInputStream();
-                } catch (IOException e) {
-                    throw mapNetworkError(e);
-                }
-                String encoding = connection.getContentEncoding();
-                encoding = encoding == null ? "" : encoding.toLowerCase(Locale.ROOT);
-                boolean gzip = encoding.contains("gzip");
-                boolean compressed = gzip || encoding.contains("deflate");
-                try {
-                    EncodedBody wire = compressed ? new EncodedBody(in, declared) : null;
-                    if (wire != null) in = gzip ? new GZIPInputStream(wire) : new InflaterInputStream(wire);
-                    byte[] body = readAll(in, compressed ? -1 : declared, MAX_BODY_BYTES);
-                    if (wire != null) wire.requireComplete();
-                    return new Result(status, new String(body, charsetOf(contentType)), contentType);
-                } catch (TooLargeException e) {
-                    throw tooLarge();
-                } catch (IOException e) {
-                    // Receiving headers is not a successful request when the body cannot be read.
-                    throw mapNetworkError(e);
-                } finally {
-                    try {
-                        in.close();
-                    } catch (IOException ignored) {
-                        // ignore
-                    }
-                }
+                keep = true;
+                return connection;
             } finally {
-                connection.disconnect();
+                if (!keep) {
+                    if (cancel != null) cancel.detach(new ConnectionCloser(connection));
+                    connection.disconnect();
+                }
             }
         }
     }
