@@ -161,7 +161,7 @@ describe('createLastChannelResume', () => {
 describe('provideAndroidResumeLastChannel', () => {
     afterEach(() => TestBed.resetTestingModule());
 
-    async function start(window: EventTarget & Record<string, unknown>) {
+    async function start(window: EventTarget) {
         const { router } = configure([channel], true, [
             { provide: DOCUMENT, useValue: { defaultView: window } },
             provideAndroidResumeLastChannel(),
@@ -188,8 +188,7 @@ describe('provideAndroidResumeLastChannel', () => {
     });
 
     it('does nothing outside the Android shell', async () => {
-        const window = new EventTarget() as EventTarget &
-            Record<string, unknown>;
+        const window = new EventTarget();
         const router = await start(window);
 
         window.dispatchEvent(new Event(ANDROID_RESUME_LAST_CHANNEL_EVENT));
