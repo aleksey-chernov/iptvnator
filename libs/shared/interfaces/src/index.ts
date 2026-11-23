@@ -16,7 +16,30 @@ export * from './lib/up-next-timing.util';
 export * from './lib/autoplay-streak.util';
 export * from './lib/macos-traffic-lights';
 export * from './lib/electron-api.interface';
-export * from './lib/embedded-epg.contract';
+// Types only: the runtime constants are `@iptvnator/shared/interfaces/embedded-epg`,
+// so the lazy embedded EPG backend does not put them on the initial path.
+export type {
+    EmbeddedEpgChannelProgramsRequest,
+    EmbeddedEpgClearRequest,
+    EmbeddedEpgClearResponse,
+    EmbeddedEpgCurrentResponse,
+    EmbeddedEpgErrorBody,
+    EmbeddedEpgErrorCode,
+    EmbeddedEpgImportRequest,
+    EmbeddedEpgImportResponse,
+    EmbeddedEpgKeysRequest,
+    EmbeddedEpgMetadataResponse,
+    EmbeddedEpgRetainRequest,
+    EmbeddedEpgSearchRequest,
+    EmbeddedEpgSearchResponse,
+    EmbeddedEpgSettings,
+    EmbeddedEpgSettingsUpdate,
+    EmbeddedEpgSourceState,
+    EmbeddedEpgSourceStatus,
+    EmbeddedEpgStatus,
+    EmbeddedEpgWindowRequest,
+    EmbeddedEpgWindowResponse,
+} from './lib/embedded-epg.contract';
 export * from './lib/epg-runtime-backend';
 export * from './lib/epg-channel-metadata.model';
 export * from './lib/epg-channel-with-programs.interface';
