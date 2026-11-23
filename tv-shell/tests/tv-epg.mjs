@@ -132,6 +132,14 @@ check(await guideRow() === 3, 'Down moves between rows (row ' + await guideRow()
 f = await key('ArrowRight', 1, 350);
 check(/epg-guide-row__block/.test(f || '') && await guideRow() === 3, 'Right moves onto a programme of the row: ' + f);
 await snap('guide');
+const programme = await page.evaluate(() => document.activeElement.getAttribute('aria-label'));
+await page.evaluate(() => window.__tvShell.menu());
+await page.waitForTimeout(800);
+const programmeDetails = await page.evaluate(() => document.querySelector('mat-dialog-container')?.innerText ?? '');
+check(!!programme && programmeDetails.includes(programme), 'Menu on a programme opens its details: ' + programme);
+await page.evaluate(() => window.__tvShell.back());
+await page.waitForTimeout(600);
+check(await page.locator('mat-dialog-container').count() === 0 && await guideRow() === 3, 'Back closes them and stays in the guide');
 await key('ArrowUp', 2, 350);
 check(await guideRow() === 1, 'Up moves back to the first row');
 f = await key('ArrowUp', 1, 350);

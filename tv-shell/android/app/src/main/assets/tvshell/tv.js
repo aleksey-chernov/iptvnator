@@ -17,7 +17,8 @@
  *                      fullscreen, closes the programme guide (Escape), goes back
  *                      in history, finally asks the shell to exit.
  *   Programme guide  → inside its grid the guide's own keyboard controller owns the
- *                      arrows (Up from the first row leaves to its toolbar).
+ *                      arrows (Up from the first row leaves to its toolbar); Menu on
+ *                      a programme opens its details.
  *   Menu             → window.__tvShell.menu(): context menu on the focused item.
  *   Media keys       → window.__tvShell.media('playpause' | 'rewind' | ...).
  *
@@ -1275,6 +1276,12 @@
         }
         if (active.tagName === 'VIDEO' || active.tagName === 'AUDIO') {
             return api.openExternal();
+        }
+        if (active.closest && active.closest('[data-epg-guide-grid]') && active.closest(GUIDE_SELECTOR)) {
+            // On a programme in the guide: its details, the guide's I key (OK plays the channel).
+            var details = new KeyboardEvent('keydown', { key: 'i', code: 'KeyI', bubbles: true, cancelable: true });
+            document.body.dispatchEvent(details);
+            if (details.defaultPrevented) return true;
         }
         var keyboard = new KeyboardEvent('keydown', { key: 'ContextMenu', code: 'ContextMenu', bubbles: true, cancelable: true });
         if (active.dispatchEvent(keyboard)) {

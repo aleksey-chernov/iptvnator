@@ -155,7 +155,8 @@ with its search.
   again.
 - **Remote**: the guide button (grid icon) in the schedule panel opens the guide
   on the playing channel. ▲ ▼ move between channels, ◀ ▶ between programmes, OK
-  plays the channel. ▲ on the first channel reaches the toolbar (day, now,
+  plays the channel, Menu on a programme opens its details. ▲ on the first
+  channel reaches the toolbar (day, now,
   channels shown, zoom, filter, programme search). Back closes a programme's
   details, then the guide, and returns to where it was opened. The import panel
   is skipped by the D-pad unless it offers Retry.

@@ -63,7 +63,8 @@ guide des programmes avec sa recherche.
   les guides utilisés.
 - **Télécommande** : le bouton du guide (icône de grille) dans la grille horaire
   ouvre le guide sur la chaîne en cours ; ▲ ▼ changent de chaîne, ◀ ▶ de
-  programme, OK lance la chaîne ; ▲ sur la première chaîne mène à la barre
+  programme, OK lance la chaîne, Menu sur un programme ouvre sa fiche ; ▲ sur
+  la première chaîne mène à la barre
   d'outils (jour, maintenant, recherche) ; Retour ferme le guide.
 - **Limites** : 20 guides au plus ; programmes de la veille à deux semaines ;
   un guide sans programme pour ces dates est refusé (vérifiez la date et
