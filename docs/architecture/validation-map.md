@@ -292,6 +292,8 @@ changing source exclusions or coverage ratchets to correct a reporting problem.
 | Electron flows        | `pnpm nx run electron-backend-e2e:e2e`          |
 | Desktop-hosted server | `pnpm nx run electron-backend-e2e:hosted-server` |
 | VOD multi-source      | `pnpm nx run electron-backend-e2e:e2e-ci--src/vod-multi-source.e2e.ts` |
+| Android TV shell remote and EPG | with `tv-shell/devserver/run-dev.sh` running: `node tv-shell/tests/tv-remote.mjs`, `node tv-shell/tests/tv-longlist.mjs`, `node tv-shell/tests/tv-epg.mjs` (see [tv-shell/AGENTS.md](../../tv-shell/AGENTS.md)) |
+| Android TV shell reference backend and EPG contract vectors | `node --test tv-shell/tests/*.test.mjs`; Java: `./gradlew :backend:check` in `tv-shell/android` |
 
 The Windows hosted server job runs the dedicated Electron target. It checks
 that the server's instance ID matches the one in its dedicated SQLite database

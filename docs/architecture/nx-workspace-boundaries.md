@@ -361,6 +361,14 @@ keeps the sync engine and the status panel's Material view off its initial path.
 conversion/validation to the server adapters and deferred client sync code,
 without re-exporting those functions from the eager interfaces barrel.
 
+`@iptvnator/epg/data-access/embedded` holds the Android TV shell's embedded
+XMLTV backend client (HTTP client, status poller, backend). `apps/web/src/main.ts`
+imports it dynamically before bootstrap, only when `app-config.js` sets
+`EPG_BACKEND: 'embedded'`, so none of it is in the initial bundle. Its contract
+constants come from `@iptvnator/shared/interfaces/embedded-epg`; the eager
+interfaces barrel re-exports only the contract's types, because its `export *`
+put the constants into an initial chunk.
+
 `@iptvnator/shared/interfaces/provider-import` keeps provider-message detection
 and its scanners with the lazy auto-import form. The eager interfaces barrel
 re-exports only their types; re-exporting the functions shares their code with

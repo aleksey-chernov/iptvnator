@@ -71,6 +71,10 @@ The Docker entrypoint rewrites `assets/app-config.js` at container startup.
 `ngsw-config.json` explicitly excludes this file from Angular service worker
 asset hashing so a runtime rewrite does not break cache validation.
 
+`EPG_BACKEND: 'embedded'` in the same object selects the
+[embedded EPG backend](#embedded-epg-backend-android-tv-shell). Only the Android
+TV shell's `app-config.js` sets it; hosted and Docker builds leave it out.
+
 ## Player-loading rollback
 
 Player engines normally load after the first route settles or when playback needs
@@ -556,6 +560,13 @@ storage preload API surface used by `PlaylistsService`, `supportsDownloads`
 requires the complete downloads preload API surface used by `DownloadsService`,
 and EPG renderer code should use `EpgRuntimeBridgeService` from
 `@iptvnator/epg/data-access` instead of calling `window.electron` directly.
+`EpgRuntimeBridgeService`, `EpgSourceSettingsService` and `EpgPreferencesService`
+reach the XMLTV backend through the `EPG_RUNTIME_BACKEND` resolver token
+(`@iptvnator/services`), called at use time: its default reads the Electron
+preload, and the web app provides one that prefers the embedded backend. The EPG
+capabilities are computed from the resolved backend (`EpgRuntimeCapabilities`).
+Code that needs Electron itself, not an EPG backend, uses `isElectronRuntime()`;
+for example the Xtream XMLTV preference in Settings → EPG shows only there.
 Playback-position renderer code should use `PlaybackPositionRuntimeBridgeService`
 from `@iptvnator/services` for Electron SQLite persistence and external-player
 position update events; `supportsPlaybackPositionStorage` and
@@ -832,7 +843,10 @@ these limitations explicit in UI, troubleshooting, and release notes:
   preference), the programme guide and its search, the Xtream XMLTV fallback
   and manual EPG mapping. Gate those flows on the XMLTV capabilities
   (`supportsEpg` and its narrower flags), which are false in browser/PWA mode,
-  and do not use EPG as the readiness signal for Docker. Xtream and Stalker
+  and do not use EPG as the readiness signal for Docker. The Android TV shell
+  is the exception: its [embedded EPG backend](#embedded-epg-backend-android-tv-shell)
+  provides M3U guides, Settings → EPG sources, the programme guide and search,
+  but not the Xtream XMLTV fallback or manual mapping. Xtream and Stalker
   provider EPG (channel-row programme lines, the live EPG panel, favorites,
   recent and dashboard previews) works through the `/xtream` and `/stalker`
   proxy routes and is gated on `supportsProviderEpg`. The display settings of
@@ -955,6 +969,59 @@ failure attribution.
 
 Do not disable TLS certificate validation in the backend proxy. For private
 certificate authorities, configure Node with `NODE_EXTRA_CA_CERTS`.
+
+## Embedded EPG backend (Android TV shell)
+
+The Android TV shell downloads, parses and stores XMLTV guides on the device. Its
+loopback server answers the HTTP contract in
+`libs/shared/interfaces/src/lib/embedded-epg.contract.ts` (runtime constants from
+the secondary entry `@iptvnator/shared/interfaces/embedded-epg`) under
+`/api/v1/epg/*`. The Java `EpgService` serves it on the TV; the shell's Node dev
+server serves the same answers from `tv-shell/devserver/epg-reference.mjs`, and
+both replay the contract vectors in `tv-shell/tests/fixtures/epg-contract`.
+
+- **Selection.** With `EPG_BACKEND: 'embedded'`, `main.ts` imports
+  `@iptvnator/epg/data-access/embedded` in its pre-bootstrap `Promise.all` and
+  stores the backend in a holder that the `EPG_RUNTIME_BACKEND` resolver reads,
+  so the capabilities are known synchronously and none of the code is in the
+  initial bundle. Without the flag the web app behaves as before.
+- **Client.** `EmbeddedEpgClient` calls the page's own origin (`/api`, never the
+  runtime backend URL, which a source-server connection can point elsewhere)
+  with POST JSON bodies, so source URLs never travel in query strings. Key lists
+  are split at the contract's caps. Lookups time out after 3 s, guide windows after
+  5 s, control calls after 10 s and imports or clears after 30 s. Reads answer
+  empty without a request while no source is active.
+- **Progress.** `EmbeddedEpgStatusPoller` polls `status` once a second while a
+  fetch waits or a source is queued or loading, and otherwise only when the page
+  becomes visible. The first answer is a silent baseline. It turns the status
+  into the desktop's progress events for the URLs this page requested; error
+  events carry translated `EPG.IMPORT_ERROR.*` text, never the code or the URL.
+- **Ownership.** After a successful playlist read, `EpgSourceSettingsService`
+  sends the owned set (global URLs and every M3U playlist's `epgUrls`) to
+  `retain`; the backend drops other sources at once. The embedded start-up code
+  (`apps/web/src/app/epg/embedded-epg-startup.ts`) also retains the owned set of
+  the store's playlists (`retainPlaylistSources`) after a playlist is added,
+  removed or its sources change. A URL requested through
+  `fetchEpg` is owned until the next retain, and sources unrequested for 30 days
+  and absent from the last retained set expire.
+- **Sources.** URL imports derive `epgUrls` from the playlist header when the
+  backend's `/parse` result lacks them, and an embedded-only start-up backfill
+  does the same once for stored M3U playlists without the property. While the
+  page lives the app re-fetches the current fetchable set (global settings and
+  the store's playlists, never the reconcile snapshot) every 6 hours and on
+  `visibilitychange` at most once per 30 minutes: each return from the native
+  player makes the page visible, and the 12-hour freshness rule skips only
+  sources that succeeded. A failed import request (for example 503
+  `epg_storage`) shows an error row for each requested URL.
+  Clear EPG data clears, then
+  re-imports the owned sources.
+- **Matching and storage** follow the desktop: tvg-id, tvg-name, then name,
+  against the exact id, the lowercase id, the exact first display-name, then the
+  lowercase display-name. Each import writes a new generation and publishes it
+  only when complete. Programmes from 24 hours before to 14 days after the
+  import are kept. A guide is read as UTF-8 whatever it declares, and invalid
+  bytes become U+FFFD instead of failing the import, as on the desktop. The
+  shell's README lists the user-facing limits.
 
 ## PWA Portal User Data
 

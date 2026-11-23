@@ -1155,6 +1155,18 @@ These URLs are playlist-scoped by default:
   An awaited shared-server save publishes metadata with `persist: false`; it
   still evaluates EPG changes after that successful save without another write
   or cancellation of an unrelated pending metadata write.
+- Which XMLTV sources stay stored is the renderer's owned set: global Settings
+  URLs plus every M3U playlist's `epgUrls`, computed by
+  `EpgSourceSettingsService.reconcile` from a full playlist read. Electron keeps
+  its own source reconciliation. The Android TV shell's
+  [embedded backend](pwa-self-hosted.md#embedded-epg-backend-android-tv-shell)
+  receives that set through `retainEpgSources` after every successful read, and
+  from the store after a playlist add, removal or source edit, and drops other
+  sources at once. In that runtime `reconcileEpgSources` only applies
+  the enabled flag and never blocks start-up. URL imports and a one-time start-up
+  backfill derive `epgUrls` from the stored header when a playlist lacks them.
+  Renderer EPG code reaches either backend through the `EPG_RUNTIME_BACKEND`
+  resolver, never `window.electron` directly.
 - The Electron EPG database stores `source_url` on imported programs so current
   program lookups can ask for the active playlist's EPG sources first. Existing
   databases backfill this column from `epg_channels.source_url` once, in bounded
@@ -1447,6 +1459,9 @@ progress panel and `epg_channel_sources` all treat it like a URL string.
 The shape rules live in one place, `classifyEpgSourceReference()` in
 `libs/shared/interfaces/src/lib/epg-source-reference.util.ts`, and both
 forms validate through its structural `validateEpgSourceReferenceControl`.
+Without `supportsEpgFilePicker` (the Android TV shell's embedded backend) both
+forms use `validateRemoteEpgSourceUrlControl` instead, accepting only
+`http(s)` links, and show the `*_REMOTE` hint, label and error texts.
 In the worker, `openEpgSourceStream()` (`epg-source-stream.ts`) is the single
 entry that yields decoded XMLTV bytes: remote sources still go through
 `requestWithValidatedRedirects` with the private-network/TLS trust policy,
@@ -1643,7 +1658,11 @@ injection token (`epg-guide-source.ts`): the scope-resolved channel list
 for a provider-clock time window, the active channel and `activate(id)`. An
 optional `searchPrograms(query)` returns `EpgGuideSearchHit { channelId,
 program }`, where `channelId` is `null` when the host cannot say which row a
-hit belongs to. The M3U adapter is `M3uEpgGuideSourceService`
+hit belongs to. The M3U adapter links a hit to a row with the backend's
+matching ladder against each row's `epgKey`: the hit's XMLTV id, the same
+lowercased, then the hit's `channelName` (the XMLTV display-name), exact and
+lowercased (`epg-search-hit-row.util.ts`). A playlist without tvg-ids is keyed by
+channel names, which only the display-name steps reach. The M3U adapter is `M3uEpgGuideSourceService`
 (`libs/playlist/m3u/feature-player/src/lib/epg-guide/`): channels come from
 NgRx, `epgKey` uses the `tvg.id → tvg.name → name` chain, and the two bridge
 reads `EPG_GET_PROGRAMS_FOR_CHANNELS` / `EPG_GET_PROGRAM_COVERAGE` resolve keys

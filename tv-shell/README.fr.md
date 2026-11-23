@@ -42,9 +42,34 @@ l'app desktop casserait sa mise à jour automatique).
 | --- | --- |
 | D-pad | se déplacer entre les éléments (flèche maintenue : un élément par image affichée) ; une page commence dans son contenu ; la barre de navigation à gauche est un menu latéral : ◀ en début de ligne l'ouvre sur le dernier élément utilisé, ▲ ▼ y restent jusqu'aux réglages, ▶ revient sur l'élément d'où on l'a ouvert ; Retour revient sur l'élément d'où l'on est parti ; sur l'image : ◀ ▶ = recherche, ▲ ▼ = quitter l'image / contrôles ; dans un champ texte, les flèches déplacent le curseur tant qu'il peut bouger |
 | OK | activer ; sur l'image : plein écran ; sur un champ texte : clavier. Un appui maintenu vaut une activation |
-| Retour | fermer dialogue/menu → quitter le plein écran → page précédente → (2×) quitter l'app ; **appui long** : réglages de IPTVnator (télécommandes sans touche Menu) |
+| Retour | fermer dialogue/menu → quitter le plein écran → fermer le guide des programmes → page précédente → (2×) quitter l'app ; **appui long** : réglages de IPTVnator (télécommandes sans touche Menu) |
 | Menu | menu contextuel de l'élément ; sur l'image : ouvrir le flux dans VLC ; **appui long** : réglages de IPTVnator. La touche menu contextuel HDMI-CEC et Y d'une manette font de même |
 | ▶⏸ ⏪ ⏩ | lecture/pause, −15 s, +30 s |
+
+## Guide des programmes (EPG)
+
+Pour les playlists M3U, l'app affiche le guide XMLTV d'IPTVnator : le programme
+en cours sous le nom de chaque chaîne, la grille horaire à côté du lecteur et le
+guide des programmes avec sa recherche.
+
+- **Sources** : le guide indiqué dans l'en-tête de la playlist (`url-tvg`,
+  `x-tvg-url` ou `tvg-url`) et les URL de **Settings → EPG**, en `http`/`https`,
+  XML simple ou gzip (`.xml.gz`).
+- **Mise à jour** : au démarrage, à l'ajout d'une playlist, au retour dans l'app
+  (au plus une fois toutes les 30 minutes) et toutes les 6 heures ; un guide
+  téléchargé depuis moins de 12 heures n'est pas repris.
+  **Playlist info → EPG sources → Refresh EPG** le télécharge tout de
+  suite. **Settings → EPG → Clear EPG data** efface les programmes et retélécharge
+  les guides utilisés.
+- **Télécommande** : le bouton du guide (icône de grille) dans la grille horaire
+  ouvre le guide sur la chaîne en cours ; ▲ ▼ changent de chaîne, ◀ ▶ de
+  programme, OK lance la chaîne ; ▲ sur la première chaîne mène à la barre
+  d'outils (jour, maintenant, recherche) ; Retour ferme le guide.
+- **Limites** : 20 guides au plus ; programmes de la veille à deux semaines ;
+  un guide sans programme pour ces dates est refusé (vérifiez la date et
+  l'heure de l'appareil) et l'ancien est gardé. Pas encore : association
+  manuelle des chaînes, guide des portails Xtream ou Stalker, fichiers XMLTV
+  locaux, guides xz. Détails : [`README.md`](README.md#programme-guide-epg).
 
 ## Réglages de IPTVnator (appui long sur Menu ou sur Retour)
 
@@ -146,7 +171,8 @@ adb shell dumpsys package com.amazon.webview.chromium | grep versionName
 ### Données
 
 - **Repartir de zéro** : réglages de IPTVnator → *Effacer les données de
-  IPTVnator* (ou désinstaller l'app). Les données survivent aux mises à jour
-  tant que le port du serveur ne change pas.
+  IPTVnator* (ou désinstaller l'app), ce qui efface aussi les guides
+  téléchargés. Les données survivent aux mises à jour tant que le port du
+  serveur ne change pas.
 - **Inspecter la page** : réglages de IPTVnator → *débogage à distance*, puis
   `chrome://inspect` sur un PC avec `adb connect`.

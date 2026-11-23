@@ -21,9 +21,13 @@ F9 for Back, F10 for Menu, and F8 for Play/Pause.
 
 ## Validate changes
 
-- With the dev server running, run `node tv-shell/tests/tv-remote.mjs` and
-  `node tv-shell/tests/tv-longlist.mjs` for Chromium remote-control coverage.
+- With the dev server running, run `node tv-shell/tests/tv-remote.mjs`,
+  `node tv-shell/tests/tv-longlist.mjs` and `node tv-shell/tests/tv-epg.mjs` for
+  Chromium remote-control and programme-guide coverage.
 - Run `node --test tv-shell/tests/*.test.mjs` for reference server and fixture
-  checks. Run `./gradlew :backend:check` from `tv-shell/android` for the Java backend.
+  checks, including `epg-reference.test.mjs`, which replays the EPG contract
+  vectors against the Node reference. Run `./gradlew :backend:check` from
+  `tv-shell/android` for the Java backend; both backends must answer every vector
+  in `tests/fixtures/epg-contract` the same way.
 - For WebView and native bridge changes, follow the [Android emulator checks](README.md#developing-and-testing-on-a-pc).
   For a local APK build, follow the [JDK 17 and Android SDK instructions](README.md#locally-android-studio-or-the-command-line).

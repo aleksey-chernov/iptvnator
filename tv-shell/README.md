@@ -122,8 +122,51 @@ from the configured `--www` directory, with symbolic links confined to that dire
   backend has no server storage: it answers the PWA's `/api/v1/instance` probe
   with 404, the answer of a backend without it.
 
-Inherited PWA limits: no EPG/XMLTV, no downloads, no embedded MPV (desktop-only
-features in IPTVnator).
+Inherited PWA limits: no downloads, no embedded MPV (desktop-only features in
+IPTVnator).
+
+## Programme guide (EPG)
+
+For M3U playlists the app shows IPTVnator's XMLTV guide: the programme on air
+under each channel name, the schedule beside the player, and the programme guide
+with its search.
+
+- **Sources**: the playlist's own guide (`url-tvg`, `x-tvg-url` or `tvg-url` in
+  its `#EXTM3U` header) and the URLs in **Settings → EPG**. Links must be
+  `http`/`https`, plain XML or gzip (`.xml.gz`, also when served as a plain
+  download). Playlists added before this version get their header guide once
+  at start-up.
+- **Matching** is the desktop's: the channel's tvg-id, else its tvg-name, else
+  its name, against the XMLTV channel id, then the first display-name; exact
+  first, then ignoring case.
+- **Refresh**: guides are downloaded when the app starts or a playlist that uses
+  them is added, when the app returns to the foreground (at most once every 30
+  minutes), and every 6 hours while it is shown. A guide downloaded in the last
+  12 hours is not downloaded again.
+  **Playlist info → EPG sources → Refresh EPG** and the refresh button in
+  Settings → EPG download it at once. The import panel shows the progress and a
+  readable error; Settings → EPG shows each source's state.
+- **Storage**: the embedded backend streams the guide into a SQLite database in
+  the app's private storage. It keeps programmes from 24 hours ago to 14 days
+  ahead, with descriptions cut to 400 characters. A new download replaces the
+  guide only once it is complete, so a failed one keeps the previous guide.
+  Guides that no playlist or setting uses any more are dropped. **Settings → EPG
+  → Clear EPG data** removes the programmes and downloads the guides in use
+  again.
+- **Remote**: the guide button (grid icon) in the schedule panel opens the guide
+  on the playing channel. ▲ ▼ move between channels, ◀ ▶ between programmes, OK
+  plays the channel. ▲ on the first channel reaches the toolbar (day, now,
+  channels shown, zoom, filter, programme search). Back closes a programme's
+  details, then the guide, and returns to where it was opened. The import panel
+  is skipped by the D-pad unless it offers Retry.
+- **Limits**: up to 20 guides; a guide of up to 1 GB uncompressed; a download
+  stops after 1 minute without data from the server, 5 minutes without import
+  progress, or 30 minutes in all. A guide with almost
+  nothing between yesterday and the next two weeks is refused, with a hint to
+  check the device's date and time, and the previous guide stays. Not yet
+  supported: manual channel mapping, the guide of Xtream or Stalker portals,
+  catch-up from the guide, local XMLTV files, xz guides, and now/next in the
+  built-in player.
 
 ## Trying the built-in player
 
@@ -294,7 +337,7 @@ includes the matching FFmpeg source archive with its artifacts.
 | --- | --- |
 | D-pad | move between elements (landing on a text field does not open the keyboard); on the picture: ◀ ▶ seek, ▲ ▼ leave the picture / reach the controls; in a text field the arrows move the caret until it cannot move further; in the source switcher's search: ▲ ▼ highlight a source without leaving the field |
 | OK | activate; on the picture: fullscreen; on a text field: keyboard. A held OK is one activation |
-| Back | close dialog/menu → leave fullscreen → previous page → (twice) exit the app; **hold**: IPTVnator settings (remotes without a Menu key) |
+| Back | close dialog/menu → leave fullscreen → close the programme guide → previous page → (twice) exit the app; **hold**: IPTVnator settings (remotes without a Menu key) |
 | Menu | context menu of the focused item; on the picture: open the stream in VLC; **long press**: IPTVnator settings. The HDMI-CEC context-menu key and Y on a game controller do the same |
 | ▶⏸ ⏪ ⏩ | play/pause, −15 s, +30 s |
 | ▲ ▼ CH+ CH− | in the built-in player, on live TV from a channel list with the controls hidden: previous / next channel |
@@ -307,7 +350,12 @@ from a channel goes through its available row actions on the way to the preview.
 
 - No LAN server: the backend is embedded in Java (`WebBackend`) with the same
   contract as `apps/web-backend` (provider-targets / parse / xtream / stalker).
-  `/parse-xml` deliberately answers 501: the PWA does not show the EPG.
+  `/parse-xml` answers 501. The guide uses the embedded EPG contract instead
+  (`libs/shared/interfaces/src/lib/embedded-epg.contract.ts`, routes under
+  `/api/v1/epg/*`), selected by `"EPG_BACKEND":"embedded"` in `app-config.js`.
+  `EpgService` serves it in Java (`android/backend/.../backend/epg`); the dev
+  server's in-memory `devserver/epg-reference.mjs` serves the same answers. Both
+  replay the vectors in `tests/fixtures/epg-contract` (see its README).
 - Protocol discovery follows the [Xtream contract](../docs/architecture/xtream-portal-compatibility.md#explicit-protocol-discovery).
   Only an initial refused connection or positively identified TLS wrong-version
   failure can permit the explicit HTTP probe. Any HTTP response in the redirect
@@ -382,6 +430,8 @@ WWW=/path/to/dist/apps/web tv-shell/devserver/run-dev.sh        # http://127.0.0
 # in a browser: F9 = Back, F10 = Menu, F8 = Play/Pause, F7 = external player
 # remote-control tests (Playwright, also run by the workflow) against the dev server
 node tv-shell/tests/tv-remote.mjs ; node tv-shell/tests/tv-longlist.mjs
+# EPG: the mock's /sample-epg.m3u points at its synthetic guide (/guide.xml.gz)
+node tv-shell/tests/tv-epg.mjs
 
 # native document-picker regression: a debug APK must already be installed
 # on an English-language Android emulator (physical devices are excluded)
@@ -422,8 +472,8 @@ tv-shell/
 
 - Experimental; tested on a Fire TV Stick Lite (Fire OS 7, 1 GB). Generic icon
   and banner; `versionName` is bumped by hand.
-- Only `http`/`https` provider URLs; no EPG, downloads or embedded MPV (PWA
-  limits).
+- Only `http`/`https` provider URLs; no downloads or embedded MPV (PWA
+  limits). The programme guide has [its own limits](#programme-guide-epg).
 - Playlists and portal answers larger than an eighth of the app's memory (about
   32 MB on a 1 GB stick) are refused with `ERR_RESPONSE_TOO_LARGE`.
 - The loopback server is reachable by other apps on the device (see the
@@ -532,7 +582,8 @@ adb shell dumpsys package com.amazon.webview.chromium | grep versionName
 ### Data and memory
 
 - **Start over**: IPTVnator settings → *Erase IPTVnator data* (or uninstall the
-  app). Data survives updates as long as the server port does not change.
+  app), which also erases the downloaded programme guides. Data survives updates
+  as long as the server port does not change.
 - **Inspect the page**: IPTVnator settings → *remote debugging*, then
   `chrome://inspect` on a PC with `adb connect`.
 
