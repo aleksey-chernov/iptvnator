@@ -33,7 +33,11 @@ public final class TestMain {
         Class<?>[] suites = {
             ProtocolDiscoveryTest.class, DiagnosticRedactorTest.class, JsonTest.class, M3uParserTest.class, KodiPropTest.class, PortalUrlsTest.class,
             StalkerIdentityTest.class, WebBackendTest.class, PlaylistRecordTest.class, ShellSiteTest.class, HttpFetcherTest.class,
-            HttpFetcherStreamTest.class
+            HttpFetcherStreamTest.class, org.tvshell.iptvnator.backend.epg.EpgStorageTest.class,
+            org.tvshell.iptvnator.backend.epg.XmltvTest.class, org.tvshell.iptvnator.backend.epg.GuideStreamsTest.class,
+            org.tvshell.iptvnator.backend.epg.EpgQueriesTest.class, org.tvshell.iptvnator.backend.epg.EpgServiceTest.class,
+            org.tvshell.iptvnator.backend.epg.EpgRoutesTest.class, org.tvshell.iptvnator.backend.epg.EpgLargeImportTest.class,
+            AndroidApiDenylistTest.class
         };
         int passed = 0;
         List<String> failures = new ArrayList<String>();

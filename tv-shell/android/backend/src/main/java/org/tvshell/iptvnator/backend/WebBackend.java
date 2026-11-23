@@ -9,6 +9,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.tvshell.iptvnator.backend.epg.EpgContract;
+import org.tvshell.iptvnator.backend.epg.EpgRoutes;
+import org.tvshell.iptvnator.backend.epg.EpgService;
+
 /**
  * The IPTVnator web-backend contract, embedded in the TV shell.
  *
@@ -21,7 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   GET  /parse?targetId&userAgent           -> Playlist record (M3U)
  *   GET  /xtream?targetId&...                -> { action, payload } | error body
  *   GET  /stalker?targetId&macAddress&token&serialNumber&... -> { action, payload } | error body
- *   GET  /parse-xml                          -> 501 (EPG is not part of the PWA)
+ *   GET  /parse-xml                          -> 501 (the embedded EPG is under /v1/epg)
+ *   *    /v1/epg/*                           -> EpgRoutes (404 without an EpgService)
  * </pre>
  * Mirrors apps/web-backend/src/app/web-backend-app.ts: same JSON shapes,
  * same HTTP statuses, same "provider failure answered with 200 + error body"
@@ -77,10 +82,17 @@ public class WebBackend {
     private final HttpFetcher fetcher;
     private final String runtimeBackendUrl;
     private final Map<String, String> providerTargets = new ConcurrentHashMap<String, String>();
+    private final EpgRoutes epg;
 
     public WebBackend(HttpFetcher fetcher, String runtimeBackendUrl) {
+        this(fetcher, runtimeBackendUrl, null);
+    }
+
+    /** {@code epgService}: the process-wide EPG store, or null for no {@code /v1/epg} routes. */
+    public WebBackend(HttpFetcher fetcher, String runtimeBackendUrl, EpgService epgService) {
         this.fetcher = fetcher;
         this.runtimeBackendUrl = runtimeBackendUrl;
+        this.epg = epgService == null ? null : new EpgRoutes(epgService);
     }
 
     // ---------------------------------------------------------------- entry
@@ -93,6 +105,11 @@ public class WebBackend {
             r.headers.put("Access-Control-Allow-Headers", "*");
             r.headers.put("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
             return r;
+        }
+        if (path.startsWith(EpgContract.PREFIX)) {
+            if (epg == null) return json(404, error("Not found", 404));
+            EpgRoutes.Answer answer = epg.handle(method, path, body);
+            return json(answer.status, answer.body);
         }
         if ("GET".equals(method) && (path.equals("/") || path.equals("/health"))) {
             Map<String, Object> out = Json.object();
