@@ -78,7 +78,7 @@ public class ShellSiteTest {
         assertEquals("font mime", "font/woff2", font.contentType);
         assertEquals("media immutable", "public, max-age=31536000, immutable", font.cacheControl);
         ShellSite.Resource config = s.serve("/assets/app-config.js");
-        assertEquals("config", "window.__IPTVNATOR_CONFIG__ = {\"BACKEND_URL\":\"/api\"};\n", new String(config.body, UTF8));
+        assertEquals("config", "window.__IPTVNATOR_CONFIG__ = {\"BACKEND_URL\":\"/api\",\"EPG_BACKEND\":\"embedded\"};\n", new String(config.body, UTF8));
         ShellSite.Resource tv = s.serve("/tvshell/tv.js");
         assertEquals("tv layer", "/* tv */", new String(tv.body, UTF8));
         assertEquals("sw blocked", 404, Integer.valueOf(s.serve("/ngsw-worker.js").status));

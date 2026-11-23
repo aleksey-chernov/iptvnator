@@ -122,7 +122,9 @@ public class ShellSite {
             return new Resource(200, MIME.get("txt"), notices, "no-store");
         }
         if (path.equals("/assets/app-config.js")) {
-            String js = "window.__IPTVNATOR_CONFIG__ = {\"BACKEND_URL\":" + Json.write(backendUrl) + "};\n";
+            // EPG_BACKEND selects the on-device XMLTV store under /api/v1/epg (EpgService).
+            String js = "window.__IPTVNATOR_CONFIG__ = {\"BACKEND_URL\":" + Json.write(backendUrl)
+                + ",\"EPG_BACKEND\":\"embedded\"};\n";
             return new Resource(200, MIME.get("js"), js.getBytes(UTF8), "no-store");
         }
         if (path.equals("/ngsw-worker.js") || path.equals("/ngsw.json") || path.equals("/safety-worker.js") || path.equals("/worker-basic.min.js")) {
