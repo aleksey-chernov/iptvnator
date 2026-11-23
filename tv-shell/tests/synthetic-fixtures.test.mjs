@@ -75,3 +75,27 @@ test('generated fixtures contain only synthetic catalog labels and endpoints', (
         rmSync(output, { recursive: true, force: true });
     }
 });
+
+test('EPG guides, vectors and the mock guide contain only synthetic names and reserved hosts', async () => {
+    const { mockGuideXml, sampleEpgM3u, SLOW_GUIDE_CHANNELS } = await import('../devserver/mock-epg.mjs');
+    const contract = fileURLToPath(new URL('./fixtures/epg-contract/', import.meta.url));
+    const base = 'http://127.0.0.1:43331';
+    const now = Date.UTC(2026, 0, 1, 12);
+    const texts = [mockGuideXml(now, base), mockGuideXml(now, base, SLOW_GUIDE_CHANNELS), sampleEpgM3u(base)];
+    for (const file of readdirSync(contract)) if (/\.(xml|json)$/.test(file)) texts.push(readFileSync(join(contract, file), 'utf8'));
+    for (const file of readdirSync(join(contract, 'cases'))) texts.push(readFileSync(join(contract, 'cases', file), 'utf8'));
+    const hosts = new Set(['synthetic.example', '127.0.0.1']);
+    const synthetic = /synthetic|синтетический/i;
+    for (const text of texts) {
+        for (const [endpoint] of text.matchAll(/\bhttps?:\/\/[^\s"'<>|\\]+/gi)) {
+            assert.ok(hosts.has(new URL(endpoint).hostname), 'EPG fixture endpoint must use a reserved host');
+        }
+        for (const [, label] of text.matchAll(/<(?:display-name|title)[^>]*>([^<]*)</g)) {
+            assert.ok(synthetic.test(label), 'guide names and titles must be synthetic');
+        }
+        for (const [, label] of text.matchAll(/"(?:title|displayName|channelName)":"([^"]*)"/g)) {
+            assert.ok(synthetic.test(label) || label === 'Unknown', 'answer names and titles must be synthetic');
+        }
+        for (const [, label] of text.matchAll(/^#EXTINF:[^\n]*,(.*)$/gm)) assert.ok(synthetic.test(label), 'playlist names must be synthetic');
+    }
+});

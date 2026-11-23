@@ -239,7 +239,12 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
  * network errors. Failures after response headers preserve that evidence for
  * protocol discovery, including when a redirect destination fails to connect.
  */
-export function fetchText(url, allowedOrigins, { headers = {}, timeoutMs = 30000, redirects = 0 } = {}) {
+export function fetchText(url, allowedOrigins, options = {}) {
+    return fetchBuffer(url, allowedOrigins, options).then((body) => body.toString('utf8'));
+}
+
+/** fetchText's bytes (the EPG reference sniffs gzip itself); `signal` aborts the request. */
+export function fetchBuffer(url, allowedOrigins, { headers = {}, timeoutMs = 30000, redirects = 0, signal } = {}) {
     return new Promise((resolvePromise, reject) => {
         let initialResponded = false;
         const fail = (error) => {
@@ -264,6 +269,7 @@ export function fetchText(url, allowedOrigins, { headers = {}, timeoutMs = 30000
                 auth: urlToHttpOptions(target).auth,
                 headers: { 'Accept-Encoding': 'gzip, deflate', ...headers },
                 timeout: timeoutMs,
+                ...(signal ? { signal } : {}),
             },
             (res) => {
                 initialResponded = true;
@@ -279,7 +285,7 @@ export function fetchText(url, allowedOrigins, { headers = {}, timeoutMs = 30000
                     const nextHeaders = next.origin === target.origin ? headers : Object.fromEntries(
                         Object.entries(headers).filter(([key]) => !['authorization', 'cookie', 'proxy-authorization', 'sn', 'host'].includes(key.toLowerCase()))
                     );
-                    return fetchText(next.href, allowedOrigins, { headers: nextHeaders, timeoutMs, redirects: redirects + 1 }).then(resolvePromise, fail);
+                    return fetchBuffer(next.href, allowedOrigins, { headers: nextHeaders, timeoutMs, redirects: redirects + 1, signal }).then(resolvePromise, fail);
                 }
                 if (res.statusCode < 200 || res.statusCode >= 300) {
                     res.on('error', fail).resume();
@@ -293,7 +299,7 @@ export function fetchText(url, allowedOrigins, { headers = {}, timeoutMs = 30000
                 return pipeline(...stages, async (source) => {
                     const chunks = [];
                     for await (const chunk of source) chunks.push(chunk);
-                    return Buffer.concat(chunks).toString('utf8');
+                    return Buffer.concat(chunks);
                 }).then(
                     resolvePromise,
                     (error) => fail(Object.assign(error, { code: error.code || 'ERR_BODY' }))

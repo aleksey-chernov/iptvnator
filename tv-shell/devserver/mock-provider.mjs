@@ -3,14 +3,18 @@
  * Tiny stand-in for an IPTV provider, used only to exercise the shell locally:
  *   GET /player_api.php?username&password[&action]   (Xtream Codes API subset)
  *   GET /sample.m3u                                  (M3U playlist)
+ *   GET /sample-epg.m3u                              (M3U playlist whose url-tvg is /guide.xml.gz)
+ *   GET /guide.xml.gz, /guide-slow.xml.gz            (synthetic XMLTV around now, gzip; the slow one trickles)
  *   GET /live|movie|series/...                        (a short WebM clip, if available)
  *
  * Usage: node mock-provider.mjs [--port 43331] [--video path/to/clip.webm]
  */
 import { createServer } from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mockGuideXml, sampleEpgM3u, SLOW_GUIDE_CHANNELS } from './mock-epg.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -21,6 +25,7 @@ const opt = (name, def) => {
 const PORT = Number(opt('--port', '43331'));
 const VIDEO = opt('--video', join(__dirname, 'clip.webm'));
 const BASE = `http://127.0.0.1:${PORT}`;
+const SLOW_GUIDE_MS = Number(opt('--slow-guide-ms', '8000'));
 
 const liveCategories = [
     { category_id: '101', category_name: 'News', parent_id: 0 },
@@ -228,6 +233,29 @@ createServer((req, res) => {
         res.writeHead(200, { 'Content-Type': 'audio/x-mpegurl' });
         return res.end(sampleM3u());
     }
+    if (url.pathname === '/sample-epg.m3u') {
+        res.writeHead(200, { 'Content-Type': 'audio/x-mpegurl' });
+        return res.end(sampleEpgM3u(BASE));
+    }
+    if (url.pathname === '/guide.xml.gz' || url.pathname === '/guide-slow.xml.gz') {
+        // Served like a real provider's .xml.gz: octet-stream, no Content-Encoding.
+        const slow = url.pathname === '/guide-slow.xml.gz';
+        const body = gzipSync(slow ? mockGuideXml(Date.now(), BASE, SLOW_GUIDE_CHANNELS) : mockGuideXml(Date.now(), BASE));
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': body.length });
+        if (!slow) return res.end(body);
+        const parts = 8;
+        const size = Math.ceil(body.length / parts);
+        let sent = 0;
+        const timer = setInterval(() => {
+            res.write(body.subarray(sent * size, (sent + 1) * size));
+            if (++sent >= parts) {
+                clearInterval(timer);
+                res.end();
+            }
+        }, SLOW_GUIDE_MS / parts);
+        res.on('close', () => clearInterval(timer));
+        return;
+    }
     if (/^\/(live|movie|series|radio|dash)\//.test(url.pathname)) {
         if (existsSync(VIDEO)) {
             const data = readFileSync(VIDEO);
@@ -239,4 +267,4 @@ createServer((req, res) => {
     }
     res.writeHead(404);
     res.end();
-}).listen(PORT, '127.0.0.1', () => console.log(`mock provider: ${BASE}  (Xtream user/pass, M3U at /sample.m3u)`));
+}).listen(PORT, '127.0.0.1', () => console.log(`mock provider: ${BASE}  (Xtream user/pass, M3U at /sample.m3u and /sample-epg.m3u)`));

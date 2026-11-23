@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Reference implementation of the embedded backend, in plain Node (no deps).
+ * Reference implementation of the embedded backend, in plain Node (the playlist
+ * parser and saxes from the monorepo's node_modules).
  *
  * It mirrors what the Android app does natively (TvShellServer.java):
  *   - serves the built IPTVnator PWA from a directory, injecting the TV layer
@@ -13,6 +14,7 @@
  *       GET  /api/parse?targetId=&userAgent=
  *       GET  /api/xtream?targetId=&...params
  *       GET  /api/stalker?targetId=&macAddress=&token=&serialNumber=&...params
+ *       /api/v1/epg/*                    embedded XMLTV EPG (epg-reference.mjs)
  *
  * Usage: node server.mjs --www <dir> [--port 43330] [--tv <tv.js>] [--open-external]
  */
@@ -22,7 +24,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync, existsSync, realpathSync, statSync } from 'node:fs';
 import { join, extname, resolve, dirname, relative, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchText, stalkerHeaders, stalkerUrl, normalizeXtreamServerUrl, extractDrmFromRaw } from './backend-logic.mjs';
+import { fetchBuffer, fetchText, stalkerHeaders, stalkerUrl, normalizeXtreamServerUrl, extractDrmFromRaw } from './backend-logic.mjs';
+import { createEpgReference, EPG_PREFIX, serveEpg } from './epg-reference.mjs';
 
 const require = createRequire(import.meta.url);
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -79,6 +82,12 @@ const MIME = {
 };
 
 const providerTargets = new Map();
+// Guides download from the provider allowlist, so the mock origin's guide is reachable.
+const epg = createEpgReference({
+    fetchGuide: (url, { signal, timeoutMs }) => fetchBuffer(url, PROVIDER_ORIGINS, { signal, timeoutMs }),
+    log: (message) => console.log('[epg]', message),
+});
+const APP_CONFIG = '{"BACKEND_URL":"/api","EPG_BACKEND":"embedded"}';
 
 function json(res, status, body) {
     const data = JSON.stringify(body);
@@ -172,6 +181,8 @@ function proxyParams(query, excluded) {
 export async function handleApi(req, res, url, allowedOrigins = PROVIDER_ORIGINS) {
     const path = url.pathname.replace(/^\/api/, '') || '/';
     const query = url.searchParams;
+
+    if (path.startsWith(EPG_PREFIX)) return serveEpg(epg, req, res, path);
 
     if (req.method === 'GET' && (path === '/' || path === '/health')) {
         return json(res, 200, { status: 'ok', service: 'iptvnator-tv-shell-backend' });
@@ -314,7 +325,7 @@ export function serveStatic(res, url, www = WWW) {
     }
     if (pathname === '/assets/app-config.js') {
         res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-store' });
-        return res.end(`window.__IPTVNATOR_CONFIG__ = {"BACKEND_URL":"/api"};\n`);
+        return res.end(`window.__IPTVNATOR_CONFIG__ = ${APP_CONFIG};\n`);
     }
     if (pathname === '/ngsw-worker.js' || pathname === '/ngsw.json') {
         // The service worker is deliberately disabled in the shell: the
