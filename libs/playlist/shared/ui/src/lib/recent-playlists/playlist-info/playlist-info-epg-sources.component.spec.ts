@@ -36,7 +36,7 @@ describe('PlaylistInfoComponent playlist EPG source rows', () => {
         detectedEpgUrls: [keepUrl, removeUrl],
     } as Playlist & { id: string };
 
-    function render(data = playlist) {
+    function render(data = playlist, supportsFilePicker = true) {
         const settings = signal({ epgUrl: [] as string[] });
         TestBed.configureTestingModule({
             imports: [PlaylistInfoComponent, TranslateModule.forRoot()],
@@ -51,7 +51,7 @@ describe('PlaylistInfoComponent playlist EPG source rows', () => {
                     provide: EpgRuntimeBridgeService,
                     useValue: {
                         supportsDataManagement: true,
-                        supportsFilePicker: true,
+                        supportsFilePicker,
                         pickEpgFile: jest
                             .fn()
                             .mockResolvedValue('/home/user/epg/guide.xml.gz'),
@@ -412,6 +412,41 @@ describe('PlaylistInfoComponent playlist EPG source rows', () => {
         expect(TestBed.inject(MatDialogRef).close).not.toHaveBeenCalled();
         expect(component.epg.inputs.at(0).value).toBe('not-a-source');
     });
+
+    it.each([
+        [true, 'SETTINGS.EPG_URL_LABEL', 'SETTINGS.EPG_URL_ERROR'],
+        [
+            false,
+            'SETTINGS.EPG_URL_LABEL_REMOTE',
+            'SETTINGS.EPG_URL_ERROR_REMOTE',
+        ],
+    ])(
+        'with a file picker %s, hints %s, errors %s and validates local paths to match',
+        async (picker, hint, error) => {
+            const fixture = render(playlist, picker);
+            fixture.autoDetectChanges();
+            await fixture.whenStable();
+            const { epg } = fixture.componentInstance;
+            const root = fixture.nativeElement as HTMLElement;
+            const text = (selector: string) =>
+                root
+                    .querySelector(`.playlist-epg-source-form ${selector}`)
+                    ?.textContent?.trim();
+
+            expect(text('mat-hint')).toBe(hint);
+            epg.addInput();
+            epg.inputs.at(1).setValue('/sdcard/synthetic-guide.xml');
+            expect(epg.inputs.at(1).valid).toBe(picker);
+            epg.inputs.at(0).setValue('/sdcard/synthetic-guide.xml');
+            expect(epg.inputs.at(0).valid).toBe(picker);
+
+            epg.inputs.at(0).setValue('not-a-source');
+            epg.inputs.at(0).markAsTouched();
+            fixture.componentRef.changeDetectorRef.markForCheck();
+            await fixture.whenStable();
+            expect(text('mat-error')).toBe(error);
+        }
+    );
 
     it('clears the rendered EPG draft after its independent save and keeps unsaved metadata separate', async () => {
         const fixture = render();

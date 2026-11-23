@@ -177,7 +177,12 @@
                     }
                 </div>
                 <p class="settings-section__desc">
-                    {{ 'SETTINGS.EPG_SOURCE_FORMATS_HINT' | translate }}
+                    {{
+                        (canBrowseFiles()
+                            ? 'SETTINGS.EPG_SOURCE_FORMATS_HINT'
+                            : 'SETTINGS.EPG_SOURCE_FORMATS_HINT_REMOTE'
+                        ) | translate
+                    }}
                 </p>
                 <div class="settings-card">
                     <div
@@ -201,8 +206,10 @@
                                     </p>
                                     <p class="epg-sources-empty__hint">
                                         {{
-                                            'SETTINGS.EPG_EMPTY_HINT'
-                                                | translate
+                                            (canBrowseFiles()
+                                                ? 'SETTINGS.EPG_EMPTY_HINT'
+                                                : 'SETTINGS.EPG_EMPTY_HINT_REMOTE'
+                                            ) | translate
                                         }}
                                     </p>
                                     <button
@@ -241,18 +248,24 @@
                                                         sourceActionsUnavailable()
                                                     "
                                                     [placeholder]="
-                                                        'SETTINGS.EPG_URL_PLACEHOLDER'
-                                                            | translate
+                                                        (canBrowseFiles()
+                                                            ? 'SETTINGS.EPG_URL_PLACEHOLDER'
+                                                            : 'SETTINGS.EPG_URL_PLACEHOLDER_REMOTE'
+                                                        ) | translate
                                                     "
                                                     [attr.aria-label]="
-                                                        'SETTINGS.EPG_URL_LABEL'
-                                                            | translate
+                                                        (canBrowseFiles()
+                                                            ? 'SETTINGS.EPG_URL_LABEL'
+                                                            : 'SETTINGS.EPG_URL_LABEL_REMOTE'
+                                                        ) | translate
                                                     "
                                                     #epgField
                                                 />
                                                 <mat-error>{{
-                                                    'SETTINGS.EPG_URL_ERROR'
-                                                        | translate
+                                                    (canBrowseFiles()
+                                                        ? 'SETTINGS.EPG_URL_ERROR'
+                                                        : 'SETTINGS.EPG_URL_ERROR_REMOTE'
+                                                    ) | translate
                                                 }}</mat-error>
                                             </mat-form-field>
                                             @if (epgField.value) {
@@ -344,47 +357,57 @@
                                     | translate
                             }}</span>
                             <code>https://example.org/guide.xml.gz</code>
-                            <code>/home/you/epg/guide.xml</code>
-                            <code>C:\epg\guide.xml.gz</code>
-                            <code>file:///…/guide.xml</code>
+                            @if (canBrowseFiles()) {
+                                <code data-test-id="epg-source-local-examples"
+                                    >/home/you/epg/guide.xml</code
+                                >
+                                <code>C:\epg\guide.xml.gz</code>
+                                <code>file:///…/guide.xml</code>
+                            }
                         </p>
                     </div>
                 </div>
             </section>
 
-            <section class="settings-section">
-                <div class="settings-section__header">
-                    <h3>{{ 'SETTINGS.CARD_XTREAM_PLAYLISTS' | translate }}</h3>
-                </div>
-                <div class="settings-card">
-                    <div
-                        class="setting-item"
-                        data-setting-id="prefer-uploaded-epg"
-                    >
-                        <div class="setting-item__meta">
-                            <h4 id="prefer-uploaded-epg-label">
-                                {{
-                                    'SETTINGS.PREFER_UPLOADED_EPG_TITLE'
-                                        | translate
-                                }}
-                            </h4>
-                            <p>
-                                {{
-                                    'SETTINGS.PREFER_UPLOADED_EPG_HINT'
-                                        | translate
-                                }}
-                            </p>
-                        </div>
-                        <div class="setting-item__control setting-item__toggle">
-                            <mat-slide-toggle
-                                formControlName="preferUploadedEpgOverXtream"
-                                aria-labelledby="prefer-uploaded-epg-label"
-                                data-test-id="toggle-prefer-uploaded-epg"
-                            ></mat-slide-toggle>
+            @if (showsXtreamXmltvPreference()) {
+                <section class="settings-section">
+                    <div class="settings-section__header">
+                        <h3>
+                            {{ 'SETTINGS.CARD_XTREAM_PLAYLISTS' | translate }}
+                        </h3>
+                    </div>
+                    <div class="settings-card">
+                        <div
+                            class="setting-item"
+                            data-setting-id="prefer-uploaded-epg"
+                        >
+                            <div class="setting-item__meta">
+                                <h4 id="prefer-uploaded-epg-label">
+                                    {{
+                                        'SETTINGS.PREFER_UPLOADED_EPG_TITLE'
+                                            | translate
+                                    }}
+                                </h4>
+                                <p>
+                                    {{
+                                        'SETTINGS.PREFER_UPLOADED_EPG_HINT'
+                                            | translate
+                                    }}
+                                </p>
+                            </div>
+                            <div
+                                class="setting-item__control setting-item__toggle"
+                            >
+                                <mat-slide-toggle
+                                    formControlName="preferUploadedEpgOverXtream"
+                                    aria-labelledby="prefer-uploaded-epg-label"
+                                    data-test-id="toggle-prefer-uploaded-epg"
+                                ></mat-slide-toggle>
+                            </div>
                         </div>
                     </div>
-                </div>
-            </section>
+                </section>
+            }
 
             <section class="settings-section">
                 <div class="settings-section__header">

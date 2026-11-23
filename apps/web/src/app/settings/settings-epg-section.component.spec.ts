@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsEpgSectionComponent } from './settings-epg-section.component';
+import { createEpgUrlControl } from './settings-form.utils';
 import { SETTINGS_EPG_VIEW_MODE_OPTIONS } from './settings-options';
 
 function createForm(offset = 0): FormGroup {
@@ -150,13 +151,80 @@ describe('SettingsEpgSectionComponent offset stepper', () => {
         expect(query('[data-setting-id="epg-clear-data"]')).toBeNull();
     });
 
-    it('keeps the XMLTV sources, preference and clear action by default (desktop)', () => {
-        configure(createForm());
+    /** The empty hint, then one invalid row's aria-label and error. */
+    function sourceTexts(form: FormGroup, remoteOnly: boolean) {
+        const empty = query('.epg-sources-empty__hint')?.textContent?.trim();
+        const control = createEpgUrlControl(
+            '/sdcard/synthetic-guide.xml',
+            remoteOnly
+        );
+        (form.get('epgUrl') as FormArray).push(control);
+        control.markAsTouched();
+        fixture.detectChanges();
+        return {
+            empty,
+            label: query('.epg-source-row input')?.getAttribute('aria-label'),
+            error: query('.epg-source-row mat-error')?.textContent?.trim(),
+        };
+    }
+
+    it('offers local files in the source texts when a file picker exists', () => {
+        fixture.componentRef.setInput('canBrowseFiles', true);
+        const form = configure(createForm());
+
+        expect(sourceTexts(form, false)).toEqual({
+            empty: 'SETTINGS.EPG_EMPTY_HINT',
+            label: 'SETTINGS.EPG_URL_LABEL',
+            error: undefined,
+        });
+    });
+
+    it('asks only for links in the source texts without a file picker', () => {
+        const form = configure(createForm());
+
+        expect(sourceTexts(form, true)).toEqual({
+            empty: 'SETTINGS.EPG_EMPTY_HINT_REMOTE',
+            label: 'SETTINGS.EPG_URL_LABEL_REMOTE',
+            error: 'SETTINGS.EPG_URL_ERROR_REMOTE',
+        });
+    });
+
+    it('keeps the XMLTV sources, preference and clear action on desktop', () => {
+        const original = window.electron;
+        window.electron = {} as typeof window.electron;
+        try {
+            // The desktop default is read at construction.
+            fixture.destroy();
+            fixture = TestBed.createComponent(SettingsEpgSectionComponent);
+            fixture.componentRef.setInput('canBrowseFiles', true);
+            configure(createForm());
+        } finally {
+            window.electron = original;
+        }
 
         expect(query('[data-setting-id="epg-view-mode"]')).not.toBeNull();
         expect(query('[data-setting-id="epg-offset"]')).not.toBeNull();
         expect(query('[data-setting-id="epg-sources"]')).not.toBeNull();
         expect(query('[data-setting-id="prefer-uploaded-epg"]')).not.toBeNull();
         expect(query('[data-setting-id="epg-clear-data"]')).not.toBeNull();
+        expect(
+            query('[data-test-id="epg-source-local-examples"]')
+        ).not.toBeNull();
+    });
+
+    it('shows XMLTV sources without the Xtream preference or local paths in the TV shell', () => {
+        // The embedded backend: XMLTV import, no Electron, no file picker.
+        configure(createForm());
+
+        expect(query('[data-setting-id="epg-sources"]')).not.toBeNull();
+        expect(query('[data-setting-id="epg-clear-data"]')).not.toBeNull();
+        expect(query('[data-setting-id="prefer-uploaded-epg"]')).toBeNull();
+        expect(query('[data-test-id="epg-source-local-examples"]')).toBeNull();
+        expect(
+            query('[data-test-id="epg-source-formats"]')?.textContent
+        ).toContain('https://example.org/guide.xml.gz');
+        expect(query('.settings-section__desc')?.textContent).toContain(
+            'SETTINGS.EPG_SOURCE_FORMATS_HINT_REMOTE'
+        );
     });
 });

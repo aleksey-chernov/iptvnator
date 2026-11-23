@@ -8,3 +8,4 @@ export * from './lib/catchup.utils';
 export * from './lib/strip-country-prefix.util';
 
 export * from './lib/playlist-epg-import-preference';
+export * from './lib/playlist-epg-url-derivation';

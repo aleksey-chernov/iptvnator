@@ -228,6 +228,54 @@ describe('PwaService', () => {
         }
     );
 
+    it('derives the header guide when /parse answers without EPG URLs (TV shell)', async () => {
+        const guide = 'https://epg.example.com/synthetic-guide.xml.gz';
+        const result = firstValueFrom(
+            service.getPlaylistFromUrl('https://provider.example/list.m3u')
+        );
+        http.expectOne((req) => req.url.endsWith('/provider-targets')).flush({
+            targetId: 'target-epg',
+        });
+        await new Promise((resolve) => setTimeout(resolve));
+        http.expectOne((req) => req.url.endsWith('/parse')).flush({
+            _id: 'synthetic-playlist',
+            playlist: {
+                header: { attrs: {}, raw: `#EXTM3U url-tvg="${guide}"` },
+                items: [],
+            },
+        });
+
+        await expect(result).resolves.toMatchObject({
+            epgUrls: [guide],
+            detectedEpgUrls: [guide],
+        });
+    });
+
+    it('keeps the EPG URLs a /parse answer already carries', async () => {
+        const result = firstValueFrom(
+            service.getPlaylistFromUrl('https://provider.example/list.m3u')
+        );
+        http.expectOne((req) => req.url.endsWith('/provider-targets')).flush({
+            targetId: 'target-epg',
+        });
+        await new Promise((resolve) => setTimeout(resolve));
+        http.expectOne((req) => req.url.endsWith('/parse')).flush({
+            _id: 'synthetic-playlist',
+            epgUrls: [],
+            playlist: {
+                header: {
+                    attrs: {},
+                    raw: '#EXTM3U url-tvg="https://epg.example.com/a.xml"',
+                },
+                items: [],
+            },
+        });
+
+        const playlist = await result;
+        expect(playlist.epgUrls).toEqual([]);
+        expect(playlist.detectedEpgUrls).toBeUndefined();
+    });
+
     it('translates the too-large upload message', () => {
         expect(service.getErrorMessageByStatusCode(413)).toBe(
             'HOME.URL_UPLOAD.ERROR_413'

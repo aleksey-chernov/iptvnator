@@ -4,7 +4,8 @@ import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import { catchError, firstValueFrom, Observable, throwError } from 'rxjs';
+import { catchError, firstValueFrom, map, Observable, throwError } from 'rxjs';
+import { withDerivedPlaylistEpgUrls } from '@iptvnator/shared/m3u-utils';
 import {
     DataService,
     isBackendUrl,
@@ -529,16 +530,22 @@ export class PwaService extends DataService {
 
     getPlaylistFromUrl(url: string, userAgent?: string): Observable<Playlist> {
         const normalizedUserAgent = userAgent?.trim();
-        return this.providerTargets.request(url, (targetId) =>
-            this.http.get<Playlist>(`${this.corsProxyUrl}/parse`, {
-                params: {
-                    targetId,
-                    ...(normalizedUserAgent
-                        ? { userAgent: normalizedUserAgent }
-                        : {}),
-                },
-            })
-        );
+        return this.providerTargets
+            .request(url, (targetId) =>
+                this.http.get<Playlist>(`${this.corsProxyUrl}/parse`, {
+                    params: {
+                        targetId,
+                        ...(normalizedUserAgent
+                            ? { userAgent: normalizedUserAgent }
+                            : {}),
+                    },
+                })
+            )
+            .pipe(
+                // A `/parse` without EPG fields (the Android TV shell's)
+                // gets the header guide the web backend would have set.
+                map((playlist) => withDerivedPlaylistEpgUrls(playlist))
+            );
     }
 
     removeAllListeners(type: string): void {

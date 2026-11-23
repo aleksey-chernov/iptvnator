@@ -11,6 +11,7 @@ import {
     normalizeXtreamServerUrl,
     PlaylistMeta,
     validateEpgSourceReferenceControl,
+    validateRemoteEpgSourceUrlControl,
 } from '@iptvnator/shared/interfaces';
 import { STALKER_PORTAL_URL_PATTERN } from './stalker-playlist-edit.utils';
 
@@ -41,19 +42,26 @@ const m3uSourceUrl: ValidatorFn = ({ value }) => {
     }
 };
 
+/** `remoteOnly`: no EPG file picker (the TV shell), so only http(s) links. */
 export function createPlaylistEpgSourceControl(
-    value = ''
+    value = '',
+    remoteOnly = false
 ): FormControl<string> {
     return new FormControl(value, {
         nonNullable: true,
-        validators: [validateEpgSourceReferenceControl],
+        validators: [
+            remoteOnly
+                ? validateRemoteEpgSourceUrlControl
+                : validateEpgSourceReferenceControl,
+        ],
     });
 }
 
 export function createPlaylistDetailsForm(
     playlist: PlaylistMeta,
     formBuilder: UntypedFormBuilder,
-    datePipe: DatePipe
+    datePipe: DatePipe,
+    remoteEpgOnly = false
 ) {
     const isXtream = Boolean(playlist.serverUrl && !playlist.portalUrl);
     // An M3U playlist's source can be edited, so a provider's new URL or a
@@ -122,7 +130,7 @@ export function createPlaylistDetailsForm(
         stalkerSignature1: new FormControl(playlist.stalkerSignature1),
         stalkerSignature2: new FormControl(playlist.stalkerSignature2),
         playlistEpgSourceInputs: new UntypedFormArray([
-            createPlaylistEpgSourceControl(),
+            createPlaylistEpgSourceControl('', remoteEpgOnly),
         ]),
     });
 }

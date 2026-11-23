@@ -3,6 +3,7 @@ import {
     isLocalEpgSourceReference,
     isRemoteEpgSourceUrl,
     validateEpgSourceReferenceControl,
+    validateRemoteEpgSourceUrlControl,
 } from './epg-source-reference.util';
 
 describe('classifyEpgSourceReference', () => {
@@ -76,5 +77,27 @@ describe('validateEpgSourceReferenceControl', () => {
                 value: 'ftp://epg.example.org/guide.xml',
             })
         ).toEqual({ epgSourceReference: true });
+    });
+});
+
+describe('validateRemoteEpgSourceUrlControl', () => {
+    it('accepts an empty control and http(s) links', () => {
+        expect(validateRemoteEpgSourceUrlControl({ value: '' })).toBeNull();
+        expect(
+            validateRemoteEpgSourceUrlControl({
+                value: ' https://epg.synthetic.example/guide.xml.gz ',
+            })
+        ).toBeNull();
+    });
+
+    it.each([
+        '/sdcard/synthetic-guide.xml',
+        'file:///sdcard/synthetic-guide.xml',
+        'C:\\epg\\synthetic-guide.xml',
+        'guide.xml',
+    ])('flags %j, which only a file picker runtime can read', (value) => {
+        expect(validateRemoteEpgSourceUrlControl({ value })).toEqual({
+            epgSourceReference: true,
+        });
     });
 });

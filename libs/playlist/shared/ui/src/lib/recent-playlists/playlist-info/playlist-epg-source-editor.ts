@@ -256,7 +256,9 @@ export class PlaylistEpgSourceEditor {
     }
 
     addInput(): void {
-        this.inputs.push(createPlaylistEpgSourceControl());
+        this.inputs.push(
+            createPlaylistEpgSourceControl('', !this.canBrowseFiles)
+        );
     }
 
     get canBrowseFiles(): boolean {

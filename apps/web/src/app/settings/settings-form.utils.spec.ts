@@ -1,10 +1,12 @@
 import { FormArray, FormBuilder } from '@angular/forms';
 import { Settings, VideoPlayer } from '@iptvnator/shared/interfaces';
 import {
+    addEpgUrlControl,
     applyEpgUrlsToFormArray,
     createEpgUrlControl,
     createSettingsForm,
     createSettingsFromFormValue,
+    reconcileEpgFormArray,
 } from './settings-form.utils';
 
 describe('settings form utils — strip country prefix', () => {
@@ -256,6 +258,45 @@ describe('settings form utils — EPG source control', () => {
             expect(control.errors).toEqual({ epgSourceReference: true });
         }
     );
+});
+
+describe('settings form utils — remote-only EPG source control', () => {
+    const local = '/sdcard/synthetic-guide.xml';
+    const remote = 'https://epg.synthetic.example/guide.xml';
+
+    it('accepts only http(s) links without a file picker', () => {
+        expect(createEpgUrlControl(remote, true).valid).toBe(true);
+        expect(createEpgUrlControl(local, true).errors).toEqual({
+            epgSourceReference: true,
+        });
+        expect(createEpgUrlControl(local).valid).toBe(true);
+    });
+
+    it('gives every row of a remote-only form the http(s) rule', () => {
+        const remoteOnly = createSettingsForm(
+            new FormBuilder(),
+            true,
+            true,
+            true
+        ).controls.epgUrl as FormArray;
+        applyEpgUrlsToFormArray(remoteOnly, [local]);
+        reconcileEpgFormArray(remoteOnly, [local, remote, local]);
+        addEpgUrlControl(remoteOnly);
+        remoteOnly.at(-1).setValue(local);
+        expect(remoteOnly.controls.map((control) => control.valid)).toEqual([
+            false,
+            true,
+            false,
+            false,
+        ]);
+
+        const desktop = createSettingsForm(new FormBuilder(), true).controls
+            .epgUrl as FormArray;
+        applyEpgUrlsToFormArray(desktop, [local]);
+        addEpgUrlControl(desktop);
+        desktop.at(-1).setValue(local);
+        expect(desktop.valid).toBe(true);
+    });
 });
 
 describe('settings form utils — EPG display without XMLTV sources', () => {

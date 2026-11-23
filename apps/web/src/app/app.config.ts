@@ -39,9 +39,12 @@ import { provideXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import {
     provideParentalLockPlaylistCleanup,
     DataService,
+    EPG_RUNTIME_BACKEND,
 } from '@iptvnator/services';
 import { dbConfig } from '@iptvnator/shared/interfaces';
 import { getInitialLanguage } from './app-language-preference';
+import { resolveEpgRuntimeBackend } from './epg/embedded-epg-holder';
+import { provideEmbeddedEpg } from './epg/embedded-epg.providers';
 import { storeDevtoolsProviders } from '../environments/store-devtools.providers';
 import { routes } from './app.routes';
 import { ElectronService } from './services/electron.service';
@@ -176,5 +179,9 @@ export const appConfig: ApplicationConfig = {
             useFactory: activityEventsFactory,
         },
         ...provideSourceSync(),
+        // The embedded XMLTV backend when main.ts created one (Android TV
+        // shell), else the Electron preload, read on every call.
+        { provide: EPG_RUNTIME_BACKEND, useValue: resolveEpgRuntimeBackend },
+        provideEmbeddedEpg(),
     ],
 };

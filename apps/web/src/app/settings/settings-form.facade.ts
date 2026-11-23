@@ -38,8 +38,8 @@ import {
     restoreSavedAppearance,
 } from './settings-theme-preview';
 import {
+    addEpgUrlControl,
     applyEpgUrlsToFormArray,
-    createEpgUrlControl,
     createSettingsForm,
     createSettingsFromFormValue,
     reconcileEpgFormArray,
@@ -95,7 +95,9 @@ export class SettingsFormFacade {
     readonly form = createSettingsForm(
         this.formBuilder,
         this.supportsEpg,
-        this.supportsEpgDisplay
+        this.supportsEpgDisplay,
+        // Without an EPG file picker (the TV shell) a source is a link.
+        !this.epgBridge.supportsFilePicker
     );
 
     /**
@@ -272,7 +274,7 @@ export class SettingsFormFacade {
      * Initializes new entry in form array for EPG URL
      */
     addEpgSource(): void {
-        this.epgUrl.insert(this.epgUrl.length, createEpgUrlControl());
+        addEpgUrlControl(this.epgUrl);
     }
 
     /**

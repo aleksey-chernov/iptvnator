@@ -33,6 +33,7 @@ import {
     ThemeAccent,
     validateEmbeddedMpvExtraOptions,
     validateEpgSourceReferenceControl,
+    validateRemoteEpgSourceUrlControl,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 
@@ -55,16 +56,44 @@ export function embeddedMpvExtraOptionsValidator(
 /**
  * An EPG source is a remote XMLTV link or a local file (absolute path or
  * `file:` URL); the accepted shapes live in `@iptvnator/shared/interfaces`
- * so the playlist dialog validates identically.
+ * so the playlist dialog validates identically. `remoteOnly` (no EPG file
+ * picker, as in the TV shell) accepts only http(s) links.
  */
-export function createEpgUrlControl(value = ''): FormControl<string | null> {
-    return new FormControl(value, [validateEpgSourceReferenceControl]);
+export function createEpgUrlControl(
+    value = '',
+    remoteOnly = false
+): FormControl<string | null> {
+    return new FormControl(value, [
+        remoteOnly
+            ? validateRemoteEpgSourceUrlControl
+            : validateEpgSourceReferenceControl,
+    ]);
+}
+
+/**
+ * The settings form's EPG source list. `remoteOnly` (no EPG file picker)
+ * gives every row it creates the http(s)-only validator.
+ */
+export class EpgSourceFormArray extends FormArray<FormControl<string | null>> {
+    constructor(readonly remoteOnly = false) {
+        super([]);
+    }
+}
+
+function isRemoteOnly(epgUrl: FormArray): boolean {
+    return epgUrl instanceof EpgSourceFormArray && epgUrl.remoteOnly;
+}
+
+/** Appends an empty source row. */
+export function addEpgUrlControl(epgUrl: FormArray): void {
+    epgUrl.push(createEpgUrlControl('', isRemoteOnly(epgUrl)));
 }
 
 export function createSettingsForm(
     formBuilder: FormBuilder,
     supportsEpg: boolean,
-    supportsEpgDisplay = supportsEpg
+    supportsEpgDisplay = supportsEpg,
+    remoteEpgOnly = false
 ) {
     const form = formBuilder.group({
         player: [VideoPlayer.VideoJs],
@@ -79,7 +108,7 @@ export function createSettingsForm(
         m3uVodDetails: true,
         ageRatingCountry: 'auto',
         ...(supportsEpg
-            ? { epgUrl: new FormArray<FormControl<string | null>>([]) }
+            ? { epgUrl: new EpgSourceFormArray(remoteEpgOnly) }
             : {}),
         streamFormat: StreamFormat.AutoStreamFormat,
         openStreamOnDoubleClick: false,
@@ -189,7 +218,7 @@ export function applyEpgUrlsToFormArray(
 
     const disabled = epgUrl.disabled;
     filteredUrls.forEach((url) => {
-        const control = createEpgUrlControl(url);
+        const control = createEpgUrlControl(url, isRemoteOnly(epgUrl));
         if (disabled) control.disable({ emitEvent: false });
         epgUrl.push(control);
     });
@@ -225,7 +254,7 @@ export function reconcileEpgFormArray(
                 control.setValue(url, { onlySelf: true, emitEvent: false });
                 return control;
             }
-            const created = createEpgUrlControl(url);
+            const created = createEpgUrlControl(url, isRemoteOnly(formArray));
             if (disabled) created.disable({ emitEvent: false });
             return created;
         });

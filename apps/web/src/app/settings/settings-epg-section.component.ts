@@ -18,6 +18,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { isElectronRuntime } from '@iptvnator/services';
 import { EpgViewMode } from '@iptvnator/shared/interfaces';
 import { EpgSourceStatusComponent } from '@iptvnator/ui/epg';
 import { TranslateModule } from '@ngx-translate/core';
@@ -72,6 +73,13 @@ export class SettingsEpgSectionComponent {
      * browser PWA); the guide display settings above it always render.
      */
     readonly showsXmltvSources = input(true);
+
+    /**
+     * "Prefer uploaded EPG over Xtream": only the desktop app has the Xtream
+     * XMLTV fallback this preference steers, so the Android TV shell and
+     * the browser never show it.
+     */
+    readonly showsXtreamXmltvPreference = input(isElectronRuntime());
 
     readonly refreshEpg = output<string>();
     readonly browseEpgSource = output<number>();

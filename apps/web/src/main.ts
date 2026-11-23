@@ -5,6 +5,7 @@ import { AppComponent } from './app/app.component';
 import { appConfig, getInitialLanguage } from './app/app.config';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import { preparePlayerLoading } from './player-loading-rollback';
+import { usesEmbeddedEpgBackend } from './app/services/runtime-config';
 
 const restoredHref = resolveRestoredRendererRoute(
     window.location.href,
@@ -18,6 +19,15 @@ const rendererRecovery =
               prepareRendererReload(window, restoredHref)
           );
 
+// The Android TV shell serves its own XMLTV guide. The backend is created
+// before bootstrap so EPG capabilities are known synchronously, and its code
+// stays out of the initial bundle everywhere else.
+const embeddedEpg = usesEmbeddedEpgBackend()
+    ? import('./app/epg/embedded-epg-backend.loader')
+          .then(({ loadEmbeddedEpgBackend }) => loadEmbeddedEpgBackend())
+          .catch((err) => console.error('Embedded EPG unavailable', err))
+    : undefined;
+
 // Angular ships only English locale data; the preferred language's data is a
 // lazy chunk. It is awaited before bootstrapping because the first route
 // renders dates with that locale, and a locale without data throws. English
@@ -27,6 +37,7 @@ Promise.all([
     rendererRecovery,
     registerAppDateLocale(getInitialLanguage()),
     prepareSourceConnection(window.__IPTVNATOR_CONFIG__?.BACKEND_URL),
+    embeddedEpg,
 ])
     .then(() => bootstrapApplication(AppComponent, appConfig))
     .then(() => {

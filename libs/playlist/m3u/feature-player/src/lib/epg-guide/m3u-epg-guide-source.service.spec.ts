@@ -354,4 +354,30 @@ describe('M3uEpgGuideSourceService', () => {
         );
         expect(searchPrograms).toHaveBeenCalledWith('news', 20);
     });
+
+    it('links hits by folded id and by the XMLTV display name, like the backend ladder', async () => {
+        searchPrograms.mockResolvedValue([
+            // Case-folded XMLTV id against the tvg-id key.
+            { ...program('A.TV'), channelName: null },
+            // A name-keyed row (no tvg-id) matched by display name.
+            { ...program('synthetic.beta'), channelName: 'Beta' },
+            { ...program('synthetic.beta.2'), channelName: ' BETA ' },
+            { ...program('synthetic.none'), channelName: 'Gamma' },
+        ]);
+
+        const hits = await service.searchPrograms('show');
+
+        expect(hits.map((hit) => hit.channelId)).toEqual([
+            '0:a',
+            '1:b',
+            '1:b',
+            null,
+        ]);
+        expect(hits.map((hit) => hit.channelName)).toEqual([
+            'Channel a',
+            'Beta',
+            'Beta',
+            'Gamma',
+        ]);
+    });
 });

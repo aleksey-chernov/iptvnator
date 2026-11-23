@@ -3,6 +3,19 @@ import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 
 export interface IptvnatorRuntimeConfig {
     readonly BACKEND_URL?: string;
+    /**
+     * `embedded`: the page's own server implements the embedded XMLTV EPG
+     * contract (the Android TV shell writes it into `app-config.js`).
+     */
+    readonly EPG_BACKEND?: 'embedded';
+}
+
+/** True when the deployment asks for the embedded XMLTV EPG backend. */
+export function usesEmbeddedEpgBackend(
+    runtimeConfig: IptvnatorRuntimeConfig | undefined = globalThis.window
+        ?.__IPTVNATOR_CONFIG__
+): boolean {
+    return runtimeConfig?.EPG_BACKEND === 'embedded';
 }
 
 export function resolveBackendUrl(
@@ -14,7 +27,8 @@ export function resolveBackendUrl(
 }
 
 export function getRuntimeBackendUrl(): string {
-    if (sourceConnection() && !globalThis.window?.electron) return sourceConnection()!.apiUrl;
+    if (sourceConnection() && !globalThis.window?.electron)
+        return sourceConnection()!.apiUrl;
     return resolveBackendUrl(
         globalThis.window?.__IPTVNATOR_CONFIG__,
         AppConfig.BACKEND_URL

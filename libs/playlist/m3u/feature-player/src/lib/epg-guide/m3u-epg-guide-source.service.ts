@@ -16,6 +16,7 @@ import {
 } from '@iptvnator/ui/epg';
 import { createM3uChannelPlaybackRequest } from '../video-player/m3u-channel-playback-actions';
 import { isSameChannelEntry } from './channel-entry-identity.util';
+import { createSearchHitRowResolver } from './epg-search-hit-row.util';
 
 export interface M3uEpgGuideInputs {
     /** Guide-eligible channels (host excludes radio and recognised movies). */
@@ -283,20 +284,16 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
         }
     }
 
-    /** Hits carry the row id only when an exact `epgKey` match exists in scope. */
+    /**
+     * Hits carry the row id when a row in scope matches by the backend's
+     * ladder: XMLTV id, then display name (exact, then case-folded).
+     */
     async searchPrograms(query: string): Promise<EpgGuideSearchHit[]> {
         const programs =
             (await this.epgBridge.searchPrograms(query, SEARCH_LIMIT)) ?? [];
-        const byKey = new Map<string, EpgGuideChannel>();
-        for (const channel of this.channels()) {
-            // Duplicate rows share an EPG key; jump to the first, like
-            // `activeChannelId`.
-            if (channel.epgKey !== null && !byKey.has(channel.epgKey)) {
-                byKey.set(channel.epgKey, channel);
-            }
-        }
+        const rowFor = createSearchHitRowResolver(this.channels());
         return programs.map((program) => {
-            const row = byKey.get(program.channel);
+            const row = rowFor(program);
             return {
                 channelId: row?.id ?? null,
                 // The playlist's own name when the row is known, else the

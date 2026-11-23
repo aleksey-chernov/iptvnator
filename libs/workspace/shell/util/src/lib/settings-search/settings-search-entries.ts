@@ -155,7 +155,8 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         labelKey: 'SETTINGS.PREFER_UPLOADED_EPG_TITLE',
         descriptionKey: 'SETTINGS.PREFER_UPLOADED_EPG_HINT',
         keywords: ['epg', 'xmltv', 'priority', 'provider'],
-        requires: ['epg'],
+        // The Xtream XMLTV fallback it steers exists only on desktop.
+        requires: ['epg', 'desktop'],
     },
     {
         id: 'epg-clear-data',

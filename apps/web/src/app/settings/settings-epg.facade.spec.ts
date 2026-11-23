@@ -117,6 +117,24 @@ describe('SettingsEpgFacade', () => {
         );
     });
 
+    it('accepts local files only where an EPG file picker exists', () => {
+        const local = '/sdcard/synthetic-guide.xml';
+        const rowsValid = (form: SettingsFormFacade) => {
+            form.setEpgUrls([local]);
+            form.addEpgSource();
+            form.epgUrl.at(1).setValue(local);
+            return form.epgUrl.controls.map((control) => control.valid);
+        };
+        expect(rowsValid(formFacade)).toEqual([true, true]);
+
+        // The TV shell: XMLTV import without a file picker.
+        epgBridge.supportsFilePicker = false;
+        const tv = TestBed.runInInjectionContext(
+            () => new SettingsFormFacade()
+        );
+        expect(rowsValid(tv)).toEqual([false, false]);
+    });
+
     it('clears EPG data with a busy state and refreshes all sources on success', async () => {
         let resolveClear: () => void = () => undefined;
         const clearPromise = new Promise<{ success: boolean }>((resolve) => {

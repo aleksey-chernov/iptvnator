@@ -247,7 +247,8 @@ export class PlaylistInfoComponent {
         this.playlistDetails = createPlaylistDetailsForm(
             this.playlist,
             this.formBuilder,
-            this.datePipe
+            this.datePipe,
+            !this.epg.canBrowseFiles
         );
         this.playlistDetails.addControl(
             'xtreamContentTypes',

@@ -17,6 +17,8 @@ declare global {
     interface Window {
         __IPTVNATOR_CONFIG__?: {
             BACKEND_URL?: string;
+            /** The Android TV shell serves its own XMLTV EPG under `/api`. */
+            EPG_BACKEND?: 'embedded';
         };
         electron: ElectronBridgeApi;
         process: NodeJS.Process;

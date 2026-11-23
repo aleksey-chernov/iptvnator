@@ -70,3 +70,19 @@ export function validateEpgSourceReferenceControl(control: {
         ? null
         : { [EPG_SOURCE_REFERENCE_ERROR]: true };
 }
+
+/**
+ * The same validator for a runtime without an EPG file picker (the Android
+ * TV shell, the browser PWA): it can read only `http:`/`https:` links.
+ */
+export function validateRemoteEpgSourceUrlControl(control: {
+    value: unknown;
+}): Record<typeof EPG_SOURCE_REFERENCE_ERROR, true> | null {
+    const value = control.value;
+    if (typeof value !== 'string' || value.trim() === '') {
+        return null;
+    }
+    return isRemoteEpgSourceUrl(value)
+        ? null
+        : { [EPG_SOURCE_REFERENCE_ERROR]: true };
+}

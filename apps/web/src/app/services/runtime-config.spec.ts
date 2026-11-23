@@ -1,6 +1,16 @@
-import { resolveBackendUrl, shouldEnableServiceWorker } from './runtime-config';
+import {
+    resolveBackendUrl,
+    shouldEnableServiceWorker,
+    usesEmbeddedEpgBackend,
+} from './runtime-config';
 
 describe('runtime config helpers', () => {
+    it('selects the embedded EPG backend only when the deployment asks for it', () => {
+        expect(usesEmbeddedEpgBackend({ EPG_BACKEND: 'embedded' })).toBe(true);
+        expect(usesEmbeddedEpgBackend({ BACKEND_URL: '/api' })).toBe(false);
+        expect(usesEmbeddedEpgBackend(undefined)).toBe(false);
+    });
+
     it('uses runtime BACKEND_URL when provided', () => {
         expect(
             resolveBackendUrl(
