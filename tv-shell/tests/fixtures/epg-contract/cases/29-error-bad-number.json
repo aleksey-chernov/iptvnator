@@ -1,0 +1,12 @@
+{
+  "name": "error-bad-number",
+  "method": "POST",
+  "route": "/v1/epg/coverage",
+  "body": {
+    "channelIds": ["synthetic.news"],
+    "fromMs": "soon",
+    "toMs": 1767276000000
+  },
+  "status": 400,
+  "response": {"message":"fromMs must be a number","status":400,"code":"invalid_body"}
+}

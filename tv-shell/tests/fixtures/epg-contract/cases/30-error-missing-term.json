@@ -1,0 +1,8 @@
+{
+  "name": "error-missing-term",
+  "method": "POST",
+  "route": "/v1/epg/search",
+  "body": {"limit":5},
+  "status": 400,
+  "response": {"message":"term must be a string","status":400,"code":"invalid_body"}
+}

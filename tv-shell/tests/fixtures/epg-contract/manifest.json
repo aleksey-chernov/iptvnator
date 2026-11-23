@@ -1,0 +1,7 @@
+{
+  "nowMs": 1767268800000,
+  "sources": [
+    {"url":"http://synthetic.example/epg/guide.xml","file":"guide.xml","importedAtMs":1767261600000},
+    {"url":"http://synthetic.example/epg/guide-b.xml","file":"guide-b.xml","importedAtMs":1767265200000}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "search-backslash",
+  "method": "POST",
+  "route": "/v1/epg/search",
+  "body": {"term":"C:\\path"},
+  "status": 200,
+  "response": [
+    {"start":"2026-01-01T18:00:00.000Z","stop":"2026-01-01T19:00:00.000Z","channel":"synthetic.search","title":"Synthetic C:\\path Show","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null,"channelName":"Synthetic Search"}
+  ]
+}

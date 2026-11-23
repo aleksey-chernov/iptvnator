@@ -37,7 +37,7 @@ public final class TestMain {
             org.tvshell.iptvnator.backend.epg.XmltvTest.class, org.tvshell.iptvnator.backend.epg.GuideStreamsTest.class,
             org.tvshell.iptvnator.backend.epg.EpgQueriesTest.class, org.tvshell.iptvnator.backend.epg.EpgServiceTest.class,
             org.tvshell.iptvnator.backend.epg.EpgRoutesTest.class, org.tvshell.iptvnator.backend.epg.EpgLargeImportTest.class,
-            AndroidApiDenylistTest.class
+            org.tvshell.iptvnator.backend.epg.EpgContractVectorsTest.class, AndroidApiDenylistTest.class
         };
         int passed = 0;
         List<String> failures = new ArrayList<String>();

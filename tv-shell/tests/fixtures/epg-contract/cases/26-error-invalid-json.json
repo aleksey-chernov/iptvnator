@@ -1,0 +1,8 @@
+{
+  "name": "error-invalid-json",
+  "method": "POST",
+  "route": "/v1/epg/current",
+  "body": "{\"channelIds\":",
+  "status": 400,
+  "response": {"message":"Request body is not valid JSON","status":400,"code":"invalid_json"}
+}

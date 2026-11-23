@@ -1,0 +1,12 @@
+{
+  "name": "search-desc-and-limit",
+  "method": "POST",
+  "route": "/v1/epg/search",
+  "body": {"term":"synthetic","limit":3},
+  "status": 200,
+  "response": [
+    {"start":"2025-12-31T22:40:00.000Z","stop":"2025-12-31T22:42:00.000Z","channel":"synthetic.schedule","title":"Synthetic Slot 0","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null,"channelName":"Synthetic Schedule"},
+    {"start":"2025-12-31T22:40:00.000Z","stop":"2025-12-31T22:42:00.000Z","channel":"synthetic.schedule2","title":"Synthetic Slot 0","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null,"channelName":"Synthetic Schedule Two"},
+    {"start":"2025-12-31T22:42:00.000Z","stop":"2025-12-31T22:44:00.000Z","channel":"synthetic.schedule","title":"Synthetic Slot 1","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null,"channelName":"Synthetic Schedule"}
+  ]
+}

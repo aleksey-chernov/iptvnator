@@ -1,0 +1,19 @@
+{
+  "name": "current-ladder-and-ties",
+  "method": "POST",
+  "route": "/v1/epg/current",
+  "body": {
+    "channelIds": ["synthetic.news","synthetic movies hd","SYNTHETIC.SPORT","синтетический детский","Synthetic Unknown","synthetic.overlap","  synthetic.news  ","","synthetic.b-only"],
+    "nowMs": 1767268800000
+  },
+  "status": 200,
+  "response": {
+    "synthetic.news": {"start":"2026-01-01T11:30:00.000Z","stop":"2026-01-01T12:30:00.000Z","channel":"synthetic.news","title":"Synthetic News from B","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null},
+    "synthetic movies hd": {"start":"2026-01-01T11:00:00.000Z","stop":"2026-01-01T13:00:00.000Z","channel":"synthetic-movies-hd","title":"Synthetic Feature Film","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null},
+    "SYNTHETIC.SPORT": {"start":"2026-01-01T11:45:00.000Z","stop":"2026-01-01T12:45:00.000Z","channel":"Synthetic.Sport","title":"Synthetic Match Live","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null},
+    "синтетический детский": {"start":"2026-01-01T11:15:00.000Z","stop":"2026-01-01T12:15:00.000Z","channel":"synthetic.kids","title":"Синтетический мультфильм","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null},
+    "Synthetic Unknown": null,
+    "synthetic.overlap": {"start":"2026-01-01T11:00:00.000Z","stop":"2026-01-01T13:00:00.000Z","channel":"synthetic.overlap","title":"Synthetic Long Show","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null},
+    "synthetic.b-only": {"start":"2026-01-01T11:00:00.000Z","stop":"2026-01-01T13:00:00.000Z","channel":"synthetic.b-only","title":"Synthetic B Exclusive","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null}
+  }
+}

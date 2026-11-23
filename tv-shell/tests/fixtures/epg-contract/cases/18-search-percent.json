@@ -1,0 +1,10 @@
+{
+  "name": "search-percent",
+  "method": "POST",
+  "route": "/v1/epg/search",
+  "body": {"term":"100%"},
+  "status": 200,
+  "response": [
+    {"start":"2026-01-01T14:00:00.000Z","stop":"2026-01-01T15:00:00.000Z","channel":"synthetic.search","title":"Synthetic 100% Live","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null,"channelName":"Synthetic Search"}
+  ]
+}

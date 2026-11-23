@@ -1,0 +1,12 @@
+{
+  "name": "coverage",
+  "method": "POST",
+  "route": "/v1/epg/coverage",
+  "body": {
+    "channelIds": ["synthetic.news","synthetic movies hd","SYNTHETIC.SPORT","синтетический детский","Synthetic Unknown","synthetic.overlap","  synthetic.news  ","","synthetic.b-only"],
+    "fromMs": 1767276000000,
+    "toMs": 1767283200000
+  },
+  "status": 200,
+  "response": ["synthetic movies hd"]
+}

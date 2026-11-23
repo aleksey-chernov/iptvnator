@@ -1,0 +1,10 @@
+{
+  "name": "channel-programs-invalid-utf8",
+  "method": "POST",
+  "route": "/v1/epg/channel-programs",
+  "body": {"channelId":"synthetic.invalid-utf8","nowMs":1767268800000},
+  "status": 200,
+  "response": [
+    {"start":"2026-01-01T13:00:00.000Z","stop":"2026-01-01T14:00:00.000Z","channel":"synthetic.invalid-utf8","title":"Synthetic Show Caf� Cr�me � ���","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null}
+  ]
+}

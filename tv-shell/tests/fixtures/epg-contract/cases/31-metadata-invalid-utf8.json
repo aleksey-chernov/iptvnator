@@ -1,0 +1,12 @@
+{
+  "name": "metadata-invalid-utf8",
+  "method": "POST",
+  "route": "/v1/epg/metadata",
+  "body": {
+    "channelIds": ["synthetic.invalid-utf8"]
+  },
+  "status": 200,
+  "response": {
+    "synthetic.invalid-utf8": {"id":"synthetic.invalid-utf8","displayName":"Synthetic Caf� Cr�me � ���","iconUrl":null}
+  }
+}

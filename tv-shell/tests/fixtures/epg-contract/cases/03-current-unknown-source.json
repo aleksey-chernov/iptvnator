@@ -1,0 +1,12 @@
+{
+  "name": "current-unknown-source",
+  "method": "POST",
+  "route": "/v1/epg/current",
+  "body": {
+    "channelIds": ["synthetic.news"],
+    "sourceUrls": ["http://synthetic.example/epg/missing.xml"],
+    "nowMs": 1767268800000
+  },
+  "status": 200,
+  "response": {"synthetic.news":null}
+}

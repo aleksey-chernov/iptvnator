@@ -1,0 +1,8 @@
+{
+  "name": "search-empty",
+  "method": "POST",
+  "route": "/v1/epg/search",
+  "body": {"term":"  "},
+  "status": 200,
+  "response": []
+}

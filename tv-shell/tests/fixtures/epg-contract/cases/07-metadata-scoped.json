@@ -1,0 +1,14 @@
+{
+  "name": "metadata-scoped",
+  "method": "POST",
+  "route": "/v1/epg/metadata",
+  "body": {
+    "channelIds": ["synthetic.news","synthetic.b-only"],
+    "sourceUrls": ["http://synthetic.example/epg/guide-b.xml","http://synthetic.example/epg/guide.xml"]
+  },
+  "status": 200,
+  "response": {
+    "synthetic.news": {"id":"synthetic.news","displayName":"Synthetic News","iconUrl":null},
+    "synthetic.b-only": {"id":"synthetic.b-only","displayName":"Synthetic B Only","iconUrl":null}
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "error-not-an-object",
+  "method": "POST",
+  "route": "/v1/epg/metadata",
+  "body": ["synthetic.news"],
+  "status": 400,
+  "response": {"message":"Request body must be a JSON object","status":400,"code":"invalid_body"}
+}

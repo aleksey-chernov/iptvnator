@@ -1,0 +1,15 @@
+{
+  "name": "current-stop-boundary",
+  "method": "POST",
+  "route": "/v1/epg/current",
+  "body": {
+    "channelIds": ["synthetic.news","Synthetic.Sport"],
+    "sourceUrls": ["http://synthetic.example/epg/guide.xml"],
+    "nowMs": 1767270600000
+  },
+  "status": 200,
+  "response": {
+    "synthetic.news": {"start":"2026-01-01T11:30:00.000Z","stop":"2026-01-01T12:30:00.000Z","channel":"synthetic.news","title":"Synthetic Morning News","desc":"Synthetic headlines & weather","category":"News","iconUrl":"http://synthetic.example/art/news.jpg","rating":"PG","episodeNum":"S01E02"},
+    "Synthetic.Sport": {"start":"2026-01-01T11:45:00.000Z","stop":"2026-01-01T12:45:00.000Z","channel":"Synthetic.Sport","title":"Synthetic Match Live","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null}
+  }
+}

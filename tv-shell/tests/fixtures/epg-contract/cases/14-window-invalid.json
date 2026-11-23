@@ -1,0 +1,12 @@
+{
+  "name": "window-invalid",
+  "method": "POST",
+  "route": "/v1/epg/window",
+  "body": {
+    "channelIds": ["synthetic.overlap"],
+    "fromMs": 1767276000000,
+    "toMs": 1767265200000
+  },
+  "status": 200,
+  "response": {}
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv generator-info-name="Synthetic">
+  <channel id="synthetic.news"><display-name>Synthetic News</display-name></channel>
+  <channel id="synthetic.b-only"><display-name>Synthetic B Only</display-name></channel>
+  <channel id="synthetic.invalid-utf8"><display-name>Synthetic Café Crème â‚ í €</display-name></channel>
+  <programme start="20260101113000 +0000" stop="20260101123000 +0000" channel="synthetic.news"><title>Synthetic News from B</title></programme>
+  <programme start="20260101110000 +0000" stop="20260101130000 +0000" channel="synthetic.b-only"><title>Synthetic B Exclusive</title></programme>
+  <programme start="20260101130000 +0000" stop="20260101140000 +0000" channel="synthetic.invalid-utf8"><title>Synthetic Show Café Crème â‚ í €</title></programme>
+</tv>

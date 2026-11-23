@@ -1,0 +1,8 @@
+{
+  "name": "error-missing-channel-ids",
+  "method": "POST",
+  "route": "/v1/epg/window",
+  "body": {"fromMs":1767265200000,"toMs":1767276000000},
+  "status": 400,
+  "response": {"message":"channelIds must be an array of strings","status":400,"code":"invalid_body"}
+}

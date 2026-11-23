@@ -1,0 +1,16 @@
+{
+  "name": "channel-programs-encoding",
+  "method": "POST",
+  "route": "/v1/epg/channel-programs",
+  "body": {
+    "channelId": "synthetic.news",
+    "sourceUrls": ["http://synthetic.example/epg/guide.xml"],
+    "nowMs": 1767268800000
+  },
+  "status": 200,
+  "response": [
+    {"start":"2026-01-01T11:30:00.000Z","stop":"2026-01-01T12:30:00.000Z","channel":"synthetic.news","title":"Synthetic Morning News","desc":"Synthetic headlines & weather","category":"News","iconUrl":"http://synthetic.example/art/news.jpg","rating":"PG","episodeNum":"S01E02"},
+    {"start":"2026-01-01T12:30:00.000Z","stop":"2026-01-01T13:30:00.000Z","channel":"synthetic.news","title":"Synthetic Midday Report","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null},
+    {"start":"2026-01-01T13:30:00.000Z","stop":"2026-01-01T14:00:00.000Z","channel":"synthetic.news","title":"Unknown","desc":"A programme without a title","category":null,"iconUrl":null,"rating":null,"episodeNum":null}
+  ]
+}

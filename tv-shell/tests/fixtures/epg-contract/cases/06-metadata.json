@@ -1,0 +1,18 @@
+{
+  "name": "metadata",
+  "method": "POST",
+  "route": "/v1/epg/metadata",
+  "body": {
+    "channelIds": ["synthetic.news","synthetic movies hd","SYNTHETIC.SPORT","синтетический детский","Synthetic Unknown","synthetic.overlap","  synthetic.news  ","","synthetic.b-only"]
+  },
+  "status": 200,
+  "response": {
+    "synthetic.news": {"id":"synthetic.news","displayName":"Synthetic News","iconUrl":null},
+    "synthetic movies hd": {"id":"synthetic-movies-hd","displayName":"Synthetic Movies HD","iconUrl":null},
+    "SYNTHETIC.SPORT": {"id":"Synthetic.Sport","displayName":"Synthetic Sport","iconUrl":null},
+    "синтетический детский": {"id":"synthetic.kids","displayName":"Синтетический Детский","iconUrl":null},
+    "Synthetic Unknown": null,
+    "synthetic.overlap": {"id":"synthetic.overlap","displayName":"Synthetic Overlap","iconUrl":null},
+    "synthetic.b-only": {"id":"synthetic.b-only","displayName":"Synthetic B Only","iconUrl":null}
+  }
+}

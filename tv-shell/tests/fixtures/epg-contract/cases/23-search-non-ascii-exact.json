@@ -1,0 +1,10 @@
+{
+  "name": "search-non-ascii-exact",
+  "method": "POST",
+  "route": "/v1/epg/search",
+  "body": {"term":"Синтетический"},
+  "status": 200,
+  "response": [
+    {"start":"2026-01-01T11:15:00.000Z","stop":"2026-01-01T12:15:00.000Z","channel":"synthetic.kids","title":"Синтетический мультфильм","desc":null,"category":null,"iconUrl":null,"rating":null,"episodeNum":null,"channelName":"Синтетический Детский"}
+  ]
+}
