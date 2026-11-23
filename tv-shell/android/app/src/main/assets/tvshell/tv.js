@@ -14,8 +14,10 @@
  *                      format (or video.js is in error) —,
  *                      soft keyboard on text fields).
  *   Back             → window.__tvShell.back(): closes overlays (Escape), leaves
- *                      fullscreen, goes back in history, finally asks the shell
- *                      to exit.
+ *                      fullscreen, closes the programme guide (Escape), goes back
+ *                      in history, finally asks the shell to exit.
+ *   Programme guide  → inside its grid the guide's own keyboard controller owns the
+ *                      arrows (Up from the first row leaves to its toolbar).
  *   Menu             → window.__tvShell.menu(): context menu on the focused item.
  *   Media keys       → window.__tvShell.media('playpause' | 'rewind' | ...).
  *
@@ -66,6 +68,12 @@
     var heldArrow = null; // arrow pressed and not released yet: only its keydowns can be queued repeats
     var movePainted = true; // the last D-pad move has reached the screen (a held key waits for it)
     var keepScreenOn = false;
+    var GUIDE_SELECTOR = 'app-epg-guide';
+    // The EPG import progress panel floats over the page's bottom-left corner: a D-pad stop only
+    // when it offers something to do (Retry, Trust), or once focus is inside it already.
+    var PROGRESS_PANEL_SELECTOR = '.epg-progress-panel';
+    var PROGRESS_ACTIONS_SELECTOR = '.retry-btn,.trust-btn';
+    var outsideGuideFocus = null; // the item focused last before the guide opened: Back from the guide returns there
 
     // --------------------------------------------------------------- bridge
     function native(method) {
@@ -256,14 +264,26 @@
         return !isContainerFocus(el);
     }
 
+    /** The progress panel when it only reports (no Retry/Trust) and focus is not in it, else null. */
+    function passivePanel() {
+        var panel = document.querySelector(PROGRESS_PANEL_SELECTOR);
+        if (!panel || panel.querySelector(PROGRESS_ACTIONS_SELECTOR)) return null;
+        var active = document.activeElement;
+        return active && panel.contains(active) ? null : panel;
+    }
+
     /** `lazy`: geometry only; the caller asks qualifies() of the element it picks. */
     function candidates(scope, exclude, lazy) {
         var nodes = scope.querySelectorAll(CANDIDATE_SELECTOR);
         var out = [];
+        var passive = passivePanel();
         for (var i = 0; i < nodes.length; i++) {
             var el = nodes[i];
             if (el === exclude || !el.isConnected) continue;
             if (el.tagName === 'INPUT' && el.type === 'hidden') continue;
+            if (passive && passive.contains(el)) continue;
+            // The guide's grid cells are containers; their channel and programme surfaces are the stops.
+            if (el.getAttribute('role') === 'gridcell' && el.closest(GUIDE_SELECTOR)) continue;
             var r = el.getBoundingClientRect();
             if (!inView(r)) continue;
             if (!lazy && !qualifies(el)) continue;
@@ -871,7 +891,8 @@
         if (role === 'combobox' && el.getAttribute('aria-expanded') === 'true' && !horizontal) return true;
         if (tag === 'INPUT') {
             var type = (el.getAttribute('type') || 'text').toLowerCase();
-            if (type === 'range') return horizontal;
+            // The guide's zoom slider sits mid-toolbar: at its end the D-pad goes on along the row.
+            if (type === 'range') return horizontal && (!el.closest(GUIDE_SELECTOR) || rangeCanMove(el, dir));
             if (/^(text|search|url|email|password|tel|number)$/.test(type)) return horizontal && caretCanMove(el, dir);
             if (type === 'radio') return horizontal; // Up/Down can leave the group on a remote without Tab.
             return false;
@@ -879,10 +900,29 @@
         if (tag === 'TEXTAREA') return caretCanMove(el, dir);
         if (el.isContentEditable) return true; // no value/selection to inspect
         if (role === 'slider') return horizontal;
-        if (el.closest('[role="menu"],[role="menubar"],[role="listbox"],mat-option,.mat-mdc-autocomplete-panel')) return !horizontal || !!el.closest('[role="menubar"]');
+        // The guide's search hits are plain buttons in a listbox: spatial navigation moves between them.
+        if (el.closest('[role="menu"],[role="menubar"],[role="listbox"],mat-option,.mat-mdc-autocomplete-panel') && !el.closest(GUIDE_SELECTOR)) {
+            return !horizontal || !!el.closest('[role="menubar"]');
+        }
         if (el.closest('.mat-mdc-slider,mat-slider')) return horizontal;
         if (el.closest('[data-tv-passthrough]')) return true;
         return false;
+    }
+
+    function rangeCanMove(el, dir) {
+        var value = Number(el.value), min = Number(el.min || 0), max = Number(el.max || 100);
+        return dir === 'left' ? value > min : value < max;
+    }
+
+    /**
+     * Inside the programme guide's grid (channel cells and programme cards, data-epg-guide-grid)
+     * its keyboard controller moves the focus: rows with Up/Down, programmes with Left/Right,
+     * scrolling and the edges included. Up from the first row is ours: it leaves to the toolbar.
+     */
+    function guideOwnsArrow(el, dir) {
+        if (!el || !el.closest || !el.closest('[data-epg-guide-grid]') || !el.closest(GUIDE_SELECTOR)) return false;
+        var row = el.closest('app-epg-guide-row');
+        return !(dir === 'up' && row && row.getAttribute('aria-rowindex') === '1');
     }
 
     function canSeek(media) {
@@ -983,6 +1023,7 @@
             }
             heldArrow = event.key;
             lastArrowAt = now;
+            if (guideOwnsArrow(active, dir)) return;
             if (passThroughArrow(active, dir)) {
                 revealPlayerControls(active);
                 return;
@@ -1154,6 +1195,7 @@
             document.exitFullscreen().catch(function () { /* ignore */ });
             return true;
         }
+        if (closeGuide()) return true;
         // Focus parked on the video: leave "player mode" first. The video is
         // itself a candidate, so it is excluded here; with nothing else to land
         // on (a bare player page) Back falls through to the page-level Back.
@@ -1185,6 +1227,44 @@
         native('showExitHint');
         return false;
     };
+
+    /**
+     * The programme guide is mounted in the page, not in an overlay: Escape closes it. It is sent
+     * from the body, a target the guide always owns (its toolbar's buttons and search field keep
+     * their own keys). Focus then returns to what had it before the guide, else the playing row.
+     */
+    function closeGuide() {
+        var guide = document.querySelector(GUIDE_SELECTOR);
+        if (!guide || !guide.isConnected) return false;
+        var memory = outsideGuideFocus ? focusKey(outsideGuideFocus) : null;
+        var ev = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true });
+        ev.__tvshell = true;
+        document.body.dispatchEvent(ev);
+        if (guide.isConnected && !ev.defaultPrevented) return false;
+        var serial = keySerial;
+        restoringBack = true;
+        function restore(attempt) {
+            setTimeout(function () {
+                if (serial !== keySerial) {
+                    restoringBack = false;
+                    return;
+                }
+                var active = document.activeElement;
+                if (active && active !== document.body && active.isConnected && !active.closest(GUIDE_SELECTOR)) {
+                    restoringBack = false;
+                    return;
+                }
+                var target = (outsideGuideFocus && outsideGuideFocus.isConnected && isVisible(outsideGuideFocus) && outsideGuideFocus) ||
+                    (memory && findByKey(memory)) || document.querySelector('.channel-list-item.active button.channel-content');
+                if (target && isVisible(target)) setFocus(target, { silent: true });
+                else if (attempt < 6) return restore(attempt + 1);
+                else focusFirst();
+                restoringBack = false;
+            }, attempt ? 150 : 80);
+        }
+        restore(0);
+        return true;
+    }
 
     /** Menu button: open the context menu of the focused element. */
     api.menu = function () {
@@ -1918,8 +1998,12 @@
             if (!active || active === document.body || !active.isConnected || !isVisible(active)) {
                 var scope = navigationScope();
                 var picture = scope === document.fullscreenElement && scope.querySelector('video');
+                // A guide that just opened leaves the focus on the page: start on its roving cell
+                // (the playing channel's row), not on the cell nearest to the button that opened it.
+                var guideCell = scope === document && document.querySelector(GUIDE_SELECTOR + ' [data-epg-guide-grid][tabindex="0"]');
                 // A tap releases button focus. Recover on the picture so the dock can still hide.
                 if (picture && isVisible(picture) && ensureFocusable(picture)) setFocus(picture, { silent: true });
+                else if (guideCell && isVisible(guideCell)) setFocus(guideCell, { silent: true });
                 else focusFirst(scope);
             } else if (!active.classList.contains(FOCUS_CLASS)) {
                 paintFocus(active);
@@ -1937,6 +2021,7 @@
             for (var i = 0; i < previous.length; i++) if (previous[i] !== t) previous[i].classList.remove(FOCUS_CLASS);
             paintFocus(t);
             lastRect = rectOf(t);
+            if (!t.closest('.cdk-overlay-pane') && !document.querySelector(GUIDE_SELECTOR)) outsideGuideFocus = t;
             if (!isContainerFocus(t)) {
                 if (t.closest(RAIL_SELECTOR)) railMemory = t;
                 else if (t.closest(CONTENT_SELECTOR + ',' + TOP_BAR_SELECTOR)) pageMemory = t;

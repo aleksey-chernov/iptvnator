@@ -100,7 +100,16 @@ if (onVideo) {
     const up = [];
     for (let i = 0; i < 3; i++) up.push(((await key('ArrowUp', 1, 300)) || '∅').slice(0, 80));
     console.log('  Up ×3 from the picture:\n    ' + up.join('\n    '));
-    check(up.some((d) => /Copy stream URL|Copy diagnostics|Technical details/i.test(d)), 'the player error overlay actions are reachable');
+    // With the EPG panel under the player (embedded EPG on) the picture is shorter and the
+    // overlay's action row sits below its centre: Down reaches it first.
+    const overlayAction = (d) => /Copy stream URL|Copy diagnostics|Technical details/i.test(d);
+    if (!up.some(overlayAction)) {
+        f = await reach(/^video/, ['ArrowRight', 'ArrowUp']);
+        const below = [((await key('ArrowDown', 1, 300)) || '∅').slice(0, 80)];
+        console.log('  Down from the picture:\n    ' + below.join('\n    '));
+        up.push(...below);
+    }
+    check(up.some(overlayAction), 'the player error overlay actions are reachable');
     f = await reach(/Copy stream URL/i, ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
     await key('Enter');
     await page.waitForTimeout(500);
