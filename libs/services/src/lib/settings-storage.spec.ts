@@ -7,6 +7,13 @@ import { EpgSourceSettingsService } from './epg-source-settings.service';
 import { writeSettings, writeTransferredTmdbKey } from './settings-storage';
 import { DEFAULT_SETTINGS } from './settings-store.defaults';
 import { SettingsStore } from './settings-store.service';
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
+
+/** `Injector.create` has no root scope; this keeps the default resolver. */
+const defaultEpgBackend = {
+    provide: EPG_RUNTIME_BACKEND,
+    useValue: () => window.electron,
+};
 
 const apiKey = 'synthetic-received-key';
 const saved = {
@@ -51,6 +58,7 @@ describe('Settings storage', () => {
             providers: [
                 SettingsStore,
                 EpgPreferencesService,
+                defaultEpgBackend,
                 {
                     provide: EpgSourceSettingsService,
                     useValue: {

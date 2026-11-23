@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { EpgPreferencesService } from './epg-preferences.service';
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
 
 describe('global EPG preference', () => {
     let preferences: EpgPreferencesService;
@@ -159,5 +160,30 @@ describe('global EPG preference', () => {
         await preferences.apply(false);
         fail(new Error('retired request'));
         expect(await request).toEqual([]);
+    });
+    it('tells a provided EPG backend, not window.electron, that EPG is off', async () => {
+        TestBed.resetTestingModule();
+        const backend = {
+            setEpgEnabled: jest.fn().mockResolvedValue(undefined),
+        };
+        const electronSetEnabled = jest.fn();
+        const original = window.electron;
+        window.electron = {
+            ...original,
+            setEpgEnabled: electronSetEnabled,
+        } as typeof window.electron;
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => backend },
+            ],
+        });
+        try {
+            await TestBed.inject(EpgPreferencesService).apply(false);
+
+            expect(backend.setEpgEnabled).toHaveBeenCalledWith(false);
+            expect(electronSetEnabled).not.toHaveBeenCalled();
+        } finally {
+            window.electron = original;
+        }
     });
 });

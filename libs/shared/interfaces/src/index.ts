@@ -17,6 +17,7 @@ export * from './lib/autoplay-streak.util';
 export * from './lib/macos-traffic-lights';
 export * from './lib/electron-api.interface';
 export * from './lib/embedded-epg.contract';
+export * from './lib/epg-runtime-backend';
 export * from './lib/epg-channel-metadata.model';
 export * from './lib/epg-channel-with-programs.interface';
 export * from './lib/epg-channel.model';

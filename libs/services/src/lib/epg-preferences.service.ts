@@ -1,9 +1,12 @@
-import { Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { filter, MonoTypeOperatorFunction, Subject, takeUntil } from 'rxjs';
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
 
 /** Effective, committed EPG preference; independent of transports and stores. */
 @Injectable({ providedIn: 'root' })
 export class EpgPreferencesService {
+    /** Called per use, never its result kept. */
+    private readonly resolveEpgBackend = inject(EPG_RUNTIME_BACKEND);
     private readonly active = signal(true);
     readonly enabled = this.active.asReadonly();
     readonly changed$ = new Subject<void>();
@@ -70,7 +73,7 @@ export class EpgPreferencesService {
     }
 
     private async setNativeEnabled(enabled: boolean): Promise<void> {
-        const bridge = window.electron;
+        const bridge = this.resolveEpgBackend();
         const setEnabled = bridge?.setEpgEnabled;
         if (
             !setEnabled ||

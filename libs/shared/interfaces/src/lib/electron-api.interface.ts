@@ -982,6 +982,12 @@ export interface ElectronBridgeApi {
         urls: string[],
         epgEnabled?: boolean
     ) => Promise<ElectronBridgeResult>;
+    /**
+     * Every source the renderer owns (global URLs plus every M3U playlist's
+     * `epgUrls`); the backend drops the others. Only the embedded TV backend
+     * implements it: Electron prunes inside `reconcileEpgSources`.
+     */
+    retainEpgSources?: (urls: string[]) => Promise<void>;
     clearEpgDataForSource: (sourceUrl: string) => Promise<ElectronBridgeResult>;
     checkEpgFreshness: (
         urls: string[],

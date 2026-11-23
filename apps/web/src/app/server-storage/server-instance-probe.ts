@@ -1,4 +1,4 @@
-import { RuntimeCapabilitiesService, takeSlowStart } from '@iptvnator/services';
+import { isElectronRuntime, takeSlowStart } from '@iptvnator/services';
 import type { ServerInstanceInfo } from '@iptvnator/shared/interfaces';
 import type { IptvnatorRuntimeConfig } from '../services/runtime-config';
 
@@ -33,10 +33,9 @@ export async function probeServerInstance(
 ): Promise<ServerInstanceProbe> {
     const runtimeConfig =
         options.runtimeConfig ?? globalThis.window?.__IPTVNATOR_CONFIG__;
-    // The capability service has no dependencies, so it works before
-    // bootstrap and keeps one definition of the desktop runtime.
-    const isElectron =
-        options.isElectron ?? new RuntimeCapabilitiesService().isElectron;
+    // Runs before bootstrap, without an injector; `isElectronRuntime()` is
+    // the same check as `RuntimeCapabilitiesService.isElectron`.
+    const isElectron = options.isElectron ?? isElectronRuntime();
     const baseUrl = runtimeConfig?.BACKEND_URL?.trim();
     if (isElectron || !baseUrl) {
         return { kind: 'skipped' };

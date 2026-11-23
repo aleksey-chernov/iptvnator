@@ -15,6 +15,13 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from './settings-store.service';
 import { TMDB_KEY_CHANGE } from './settings-store.defaults';
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
+
+/** `Injector.create` has no root scope; this keeps the default resolver. */
+const defaultEpgBackend = {
+    provide: EPG_RUNTIME_BACKEND,
+    useValue: () => window.electron,
+};
 
 const expectedDashboardRails = (
     overrides: Partial<DashboardRailsSettings> = {}
@@ -49,6 +56,7 @@ describe('SettingsStore dashboard rail settings', () => {
         injector = Injector.create({
             providers: [
                 EpgPreferencesService,
+                defaultEpgBackend,
                 SettingsStore,
                 EpgSourceSettingsService,
                 {
@@ -1004,6 +1012,7 @@ describe('SettingsStore storage failure reporting', () => {
         injector = Injector.create({
             providers: [
                 EpgPreferencesService,
+                defaultEpgBackend,
                 SettingsStore,
                 EpgSourceSettingsService,
                 {

@@ -1,5 +1,7 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
+import { EpgRuntimeCapabilities } from './epg-runtime-capabilities';
 
 export type RuntimeEnvironment = 'electron' | 'pwa';
 
@@ -21,8 +23,27 @@ const playbackPositionStorageMethods = [
     'dbClearPlaybackPositionsBatch',
 ];
 
+/**
+ * True when the Electron preload exposed `window.electron`. It needs no
+ * injector, so code that runs before Angular bootstraps (the server instance
+ * probe in `main.ts`) shares the definition of `isElectron`.
+ */
+export function isElectronRuntime(): boolean {
+    return typeof window !== 'undefined' && !!window.electron;
+}
+
 @Injectable({ providedIn: 'root' })
 export class RuntimeCapabilitiesService {
+    /**
+     * The EPG flags, answered on the EPG runtime backend (`window.electron`
+     * unless the deployment provides another); it keeps the resolver and
+     * calls it on every read. The field needs an injection context:
+     * construct the service through DI.
+     */
+    private readonly epg = new EpgRuntimeCapabilities(
+        inject(EPG_RUNTIME_BACKEND)
+    );
+
     get supportsHostedServer(): boolean {
         return this.hasElectronMethod('hostedServerControl') &&
             this.hasElectronMethod('hostedServerAccessCode');
@@ -42,7 +63,7 @@ export class RuntimeCapabilitiesService {
     }
 
     get isElectron(): boolean {
-        return !!this.electronBridge;
+        return isElectronRuntime();
     }
 
     get isPwa(): boolean {
@@ -123,72 +144,53 @@ export class RuntimeCapabilitiesService {
     }
 
     get supportsEpg(): boolean {
-        return (
-            this.supportsEpgImport &&
-            this.supportsEpgProgramLookup &&
-            this.supportsEpgSourceFreshness &&
-            this.supportsEpgDataManagement &&
-            this.supportsEpgGuide &&
-            this.supportsEpgProgramSearch
-        );
+        return this.epg.supportsEpg;
     }
 
     get supportsEpgImport(): boolean {
-        return this.hasElectronMethod('fetchEpg');
+        return this.epg.supportsEpgImport;
     }
 
     /** Native file picker for local XMLTV sources (Settings → EPG, playlist dialog). */
     get supportsEpgFilePicker(): boolean {
-        return this.hasElectronMethod('openEpgFileDialog');
+        return this.epg.supportsEpgFilePicker;
     }
 
     get supportsEpgProgress(): boolean {
-        return this.hasElectronMethod('onEpgProgress');
+        return this.epg.supportsEpgProgress;
     }
 
     get supportsEpgProgramLookup(): boolean {
-        return this.hasElectronMethod('getChannelPrograms');
+        return this.epg.supportsEpgProgramLookup;
     }
 
     get supportsEpgCurrentProgramBatch(): boolean {
-        return this.hasElectronMethod('getCurrentProgramsBatch');
+        return this.epg.supportsEpgCurrentProgramBatch;
     }
 
     get supportsEpgChannelMetadata(): boolean {
-        return this.hasElectronMethod('getEpgChannelMetadata');
+        return this.epg.supportsEpgChannelMetadata;
     }
 
     get supportsEpgSourceFreshness(): boolean {
-        return this.hasElectronMethod('checkEpgFreshness');
+        return this.epg.supportsEpgSourceFreshness;
     }
 
     get supportsEpgDataManagement(): boolean {
-        return (
-            this.hasElectronMethod('forceFetchEpg') &&
-            this.hasElectronMethod('clearEpgData') &&
-            this.hasElectronMethod('clearEpgDataForSource')
-        );
+        return this.epg.supportsEpgDataManagement;
     }
 
     /** Both guide reads exist: programmes for a channel batch and coverage. */
     get supportsEpgGuide(): boolean {
-        return (
-            this.hasElectronMethod('getEpgProgramsForChannels') &&
-            this.hasElectronMethod('getEpgProgramCoverage')
-        );
+        return this.epg.supportsEpgGuide;
     }
 
     get supportsEpgProgramSearch(): boolean {
-        return this.hasElectronMethod('searchEpgPrograms');
+        return this.epg.supportsEpgProgramSearch;
     }
 
     get supportsEpgMapping(): boolean {
-        return (
-            this.hasElectronMethod('getEpgMapping') &&
-            this.hasElectronMethod('setEpgMapping') &&
-            this.hasElectronMethod('deleteEpgMapping') &&
-            this.hasElectronMethod('searchEpgChannels')
-        );
+        return this.epg.supportsEpgMapping;
     }
 
     /**

@@ -1,7 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import {
     ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES,
-    ElectronBridgeApi,
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgFetchResult,
     ElectronBridgeEpgMapping,
@@ -17,8 +16,10 @@ import {
     ElectronBridgeTrustOptions,
     EpgChannelMetadata,
     EpgProgram,
+    EpgRuntimeBackend,
 } from '@iptvnator/shared/interfaces';
 import {
+    EPG_RUNTIME_BACKEND,
     EpgPreferencesService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
@@ -44,32 +45,15 @@ export interface EpgLookupOptions extends ElectronBridgeEpgLookupOptions {
 }
 export type EpgCurrentProgramsOptions = ElectronBridgeCurrentProgramsOptions;
 
-type EpgElectronBridge = Pick<
-    Partial<ElectronBridgeApi>,
-    | 'checkEpgFreshness'
-    | 'clearEpgData'
-    | 'clearEpgDataForSource'
-    | 'fetchEpg'
-    | 'forceFetchEpg'
-    | 'openEpgFileDialog'
-    | 'getChannelPrograms'
-    | 'getCurrentProgramsBatch'
-    | 'getEpgChannelMetadata'
-    | 'getEpgProgramsForChannels'
-    | 'getEpgProgramCoverage'
-    | 'onEpgProgress'
-    | 'searchEpgPrograms'
-    | 'getEpgMapping'
-    | 'getEpgMappingsBatch'
-    | 'setEpgMapping'
-    | 'deleteEpgMapping'
-    | 'searchEpgChannels'
->;
-
 @Injectable({ providedIn: 'root' })
 export class EpgRuntimeBridgeService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly preferences = inject(EpgPreferencesService);
+    /**
+     * Called on every access, never its result kept: the preload bridge by
+     * default, the embedded TV backend when the web app provides it.
+     */
+    private readonly resolveEpgBackend = inject(EPG_RUNTIME_BACKEND);
 
     get supportsImport(): boolean {
         return this.runtime.supportsEpgImport;
@@ -390,11 +374,7 @@ export class EpgRuntimeBridgeService {
         this.bridge?.onEpgProgress?.(callback);
     }
 
-    private get bridge(): EpgElectronBridge | undefined {
-        if (typeof window === 'undefined') {
-            return undefined;
-        }
-
-        return window.electron;
+    private get bridge(): EpgRuntimeBackend | undefined {
+        return this.resolveEpgBackend();
     }
 }

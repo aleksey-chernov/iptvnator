@@ -44,6 +44,23 @@ describe('probeServerInstance', () => {
         expect(fetchFn).not.toHaveBeenCalled();
     });
 
+    it('detects Electron before bootstrap, without an injector', async () => {
+        const originalElectron = window.electron;
+        window.electron = {} as typeof window.electron;
+        try {
+            const fetchFn = answer(instance);
+            await expect(
+                probeServerInstance({
+                    runtimeConfig: { BACKEND_URL: '/api' },
+                    fetchFn: fetchFn as never,
+                })
+            ).resolves.toEqual({ kind: 'skipped' });
+            expect(fetchFn).not.toHaveBeenCalled();
+        } finally {
+            window.electron = originalElectron;
+        }
+    });
+
     it('returns the instance when it reports server storage', async () => {
         const fetchFn = answer(instance);
         await expect(

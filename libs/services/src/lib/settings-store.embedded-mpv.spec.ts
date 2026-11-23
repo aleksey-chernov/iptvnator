@@ -11,6 +11,13 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { EpgSourceSettingsService } from './epg-source-settings.service';
 import { SettingsStore } from './settings-store.service';
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
+
+/** `Injector.create` has no root scope; this keeps the default resolver. */
+const defaultEpgBackend = {
+    provide: EPG_RUNTIME_BACKEND,
+    useValue: () => window.electron,
+};
 
 /** What the main process answers when the Linux `mpv` probe finds nothing. */
 const MPV_MISSING: EmbeddedMpvSupport = {
@@ -64,6 +71,7 @@ describe('SettingsStore saved Embedded MPV selection', () => {
         injector = Injector.create({
             providers: [
                 EpgPreferencesService,
+                defaultEpgBackend,
                 SettingsStore,
                 EpgSourceSettingsService,
                 { provide: StorageMap, useValue: storage },

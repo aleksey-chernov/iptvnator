@@ -1,4 +1,54 @@
-import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
+import { TestBed } from '@angular/core/testing';
+import {
+    EPG_RUNTIME_BACKEND_METHODS,
+    EpgRuntimeBackend,
+    EpgRuntimeBackendMethod,
+} from '@iptvnator/shared/interfaces';
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
+import {
+    isElectronRuntime,
+    RuntimeCapabilitiesService,
+} from './runtime-capabilities.service';
+
+type EpgFlag = Extract<
+    keyof RuntimeCapabilitiesService,
+    `supportsEpg${string}`
+>;
+
+/** Every EPG flag of the service; `satisfies` keeps the list complete. */
+const EPG_FLAGS = Object.keys({
+    supportsEpg: true,
+    supportsEpgImport: true,
+    supportsEpgFilePicker: true,
+    supportsEpgProgress: true,
+    supportsEpgProgramLookup: true,
+    supportsEpgCurrentProgramBatch: true,
+    supportsEpgChannelMetadata: true,
+    supportsEpgSourceFreshness: true,
+    supportsEpgDataManagement: true,
+    supportsEpgGuide: true,
+    supportsEpgProgramSearch: true,
+    supportsEpgMapping: true,
+} satisfies Record<EpgFlag, true>) as EpgFlag[];
+
+/** What the embedded TV backend offers: no file picker, no mapping. */
+const EMBEDDED_EPG_METHODS: readonly EpgRuntimeBackendMethod[] = [
+    'fetchEpg',
+    'forceFetchEpg',
+    'clearEpgData',
+    'clearEpgDataForSource',
+    'reconcileEpgSources',
+    'retainEpgSources',
+    'setEpgEnabled',
+    'getChannelPrograms',
+    'getCurrentProgramsBatch',
+    'getEpgChannelMetadata',
+    'checkEpgFreshness',
+    'getEpgProgramsForChannels',
+    'getEpgProgramCoverage',
+    'searchEpgPrograms',
+    'onEpgProgress',
+];
 
 describe('RuntimeCapabilitiesService', () => {
     const testWindow = window as unknown as {
@@ -8,10 +58,24 @@ describe('RuntimeCapabilitiesService', () => {
 
     afterEach(() => {
         testWindow.electron = originalElectron;
+        TestBed.resetTestingModule();
+    });
+
+    /** Through DI, as the app gets it: the EPG flags need the backend token. */
+    function createService(): RuntimeCapabilitiesService {
+        return TestBed.inject(RuntimeCapabilitiesService);
+    }
+
+    it('detects the Electron runtime without an injector', () => {
+        testWindow.electron = undefined;
+        expect(isElectronRuntime()).toBe(false);
+
+        testWindow.electron = {};
+        expect(isElectronRuntime()).toBe(true);
     });
 
     it('offers the portal cooldown setting only with both desktop bridge methods', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
         testWindow.electron = { updateSettings: jest.fn() };
         expect(service.supportsPortalConnectivityGuard).toBe(false);
         testWindow.electron['resetHostConnectivityGuard'] = jest.fn();
@@ -21,7 +85,7 @@ describe('RuntimeCapabilitiesService', () => {
     });
 
     it('offers the parental lock worker filter only with both bridge methods', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
         testWindow.electron = { setParentalLockState: jest.fn() };
         expect(service.supportsParentalLockSqliteFilter).toBe(false);
         testWindow.electron['dbSetCategoryLocks'] = jest.fn();
@@ -31,7 +95,7 @@ describe('RuntimeCapabilitiesService', () => {
     });
 
     it('offers built-in hosting only when both Electron server methods are available', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
         testWindow.electron = undefined;
         expect(service.supportsHostedServer).toBe(false);
         testWindow.electron = { hostedServerControl: jest.fn() };
@@ -43,7 +107,7 @@ describe('RuntimeCapabilitiesService', () => {
     it('reports browser PWA capabilities when the Electron bridge is absent', () => {
         testWindow.electron = undefined;
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.environment).toBe('pwa');
         expect(service.isPwa).toBe(true);
@@ -175,7 +239,7 @@ describe('RuntimeCapabilitiesService', () => {
             searchEpgPrograms: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.environment).toBe('electron');
         expect(service.isElectron).toBe(true);
@@ -222,7 +286,7 @@ describe('RuntimeCapabilitiesService', () => {
             updateRemoteControlStatus: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.environment).toBe('electron');
         expect(service.platform).toBeUndefined();
@@ -256,7 +320,7 @@ describe('RuntimeCapabilitiesService', () => {
 
     it('reads the bridge dynamically so tests and late preload setup stay accurate', () => {
         testWindow.electron = undefined;
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.isPwa).toBe(true);
 
@@ -269,7 +333,7 @@ describe('RuntimeCapabilitiesService', () => {
     it('keeps the Xtream SQLite data source disabled when only generic SQLite methods exist', () => {
         testWindow.electron = createPlaylistStorageBridge();
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.supportsSqlite).toBe(true);
         expect(service.supportsAppStateStorage).toBe(true);
@@ -281,7 +345,7 @@ describe('RuntimeCapabilitiesService', () => {
             dbGetAppState: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsAppStateStorage).toBe(false);
@@ -300,7 +364,7 @@ describe('RuntimeCapabilitiesService', () => {
             dbGetPlaylist: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsStalkerPlaylistSqliteSync).toBe(false);
@@ -316,7 +380,7 @@ describe('RuntimeCapabilitiesService', () => {
 
     it('offers the startup window mode only with both the settings mirror and the F11 toggle', () => {
         testWindow.electron = undefined;
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.supportsStartupWindowMode).toBe(false);
 
@@ -336,7 +400,7 @@ describe('RuntimeCapabilitiesService', () => {
     });
 
     it('offers window Back gestures only with their push subscription', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         testWindow.electron = undefined;
         expect(service.supportsWindowBackGestures).toBe(false);
@@ -357,7 +421,7 @@ describe('RuntimeCapabilitiesService', () => {
             openInVlc: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsManagedExternalPlayers).toBe(true);
@@ -381,7 +445,7 @@ describe('RuntimeCapabilitiesService', () => {
             checkEpgFreshness: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsEpg).toBe(false);
@@ -415,7 +479,7 @@ describe('RuntimeCapabilitiesService', () => {
             searchEpgPrograms: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.supportsEpg).toBe(true);
         expect(service.supportsEpgImport).toBe(true);
@@ -446,13 +510,13 @@ describe('RuntimeCapabilitiesService', () => {
             getEpgProgramsForChannels: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.supportsEpgGuide).toBe(false);
     });
 
     it('offers provider EPG wherever the portal transport exists, independently of XMLTV', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         // PWA: PwaService forwards XTREAM_REQUEST and STALKER_REQUEST to the
         // backend proxy, so portal guides work without any XMLTV support.
@@ -480,7 +544,7 @@ describe('RuntimeCapabilitiesService', () => {
     });
 
     it('offers provider catch-up playback only in the desktop app', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         testWindow.electron = undefined;
         expect(service.supportsProviderCatchUp).toBe(false);
@@ -494,7 +558,7 @@ describe('RuntimeCapabilitiesService', () => {
             downloadsGetList: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsDownloads).toBe(false);
@@ -531,7 +595,7 @@ describe('RuntimeCapabilitiesService', () => {
             recordingsGetList: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsRecordings).toBe(false);
@@ -564,7 +628,7 @@ describe('RuntimeCapabilitiesService', () => {
             saveFileDialog: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsDesktopFileSave).toBe(false);
@@ -582,7 +646,7 @@ describe('RuntimeCapabilitiesService', () => {
             refreshPlaylist: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsPlaylistRefresh).toBe(false);
@@ -604,7 +668,7 @@ describe('RuntimeCapabilitiesService', () => {
             dbSetAppState: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsSqlite).toBe(false);
@@ -624,7 +688,7 @@ describe('RuntimeCapabilitiesService', () => {
             dbClearAllPlaybackPositions: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.supportsPlaybackPositionStorage).toBe(false);
         expect(service.supportsPlaybackPositionUpdates).toBe(false);
@@ -661,7 +725,7 @@ describe('RuntimeCapabilitiesService', () => {
             xtreamRequest: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsXtreamSqliteDataSource).toBe(false);
@@ -671,7 +735,7 @@ describe('RuntimeCapabilitiesService', () => {
     it('requires the durable favorite backup reader in the Xtream SQLite contract', () => {
         const bridge = createXtreamSqliteBridge();
         testWindow.electron = bridge;
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
         expect(service.supportsXtreamSqliteDataSource).toBe(true);
         delete bridge['dbGetFavoritesForBackup'];
         expect(service.supportsXtreamSqliteDataSource).toBe(false);
@@ -682,7 +746,7 @@ describe('RuntimeCapabilitiesService', () => {
     it('keeps Xtream SQLite and ordinary position storage when atomic restore is unavailable', () => {
         const bridge = createXtreamSqliteBridge();
         testWindow.electron = bridge;
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
         expect(service.supportsXtreamSqliteDataSource).toBe(true);
         delete bridge['dbReplaceAllPlaybackPositions'];
         expect(service.supportsXtreamSqliteDataSource).toBe(true);
@@ -694,13 +758,77 @@ describe('RuntimeCapabilitiesService', () => {
     it('supports Xtream section navigation in Electron when only the SQLite data source is available', () => {
         testWindow.electron = createXtreamSqliteBridge();
 
-        const service = new RuntimeCapabilitiesService();
+        const service = createService();
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsXtreamSqliteDataSource).toBe(true);
         expect(service.supportsXtreamSectionNavigation).toBe(true);
     });
+
+    describe('EPG flags', () => {
+        it('keeps the desktop defaults on window.electron', () => {
+            const service = createService();
+
+            testWindow.electron = backendWith(EPG_RUNTIME_BACKEND_METHODS);
+            expect(EPG_FLAGS.filter((flag) => !service[flag])).toEqual([]);
+
+            testWindow.electron = undefined;
+            expect(EPG_FLAGS.filter((flag) => service[flag])).toEqual([]);
+        });
+
+        it.each(EPG_FLAGS)(
+            '%s follows the injected EPG backend, not window.electron',
+            (flag) => {
+                let backend: EpgRuntimeBackend | undefined = {};
+                TestBed.configureTestingModule({
+                    providers: [
+                        {
+                            provide: EPG_RUNTIME_BACKEND,
+                            useValue: () => backend,
+                        },
+                    ],
+                });
+                const service = createService();
+                testWindow.electron = backendWith(EPG_RUNTIME_BACKEND_METHODS);
+
+                expect(service[flag]).toBe(false);
+
+                // Changed after construction: the service keeps the
+                // resolver, never the backend it returned.
+                backend = backendWith(EPG_RUNTIME_BACKEND_METHODS);
+                expect(service[flag]).toBe(true);
+
+                backend = undefined;
+                expect(service[flag]).toBe(false);
+            }
+        );
+
+        it('turns supportsEpg on for the embedded backend and keeps the other flags on window.electron', () => {
+            TestBed.configureTestingModule({
+                providers: [
+                    {
+                        provide: EPG_RUNTIME_BACKEND,
+                        useValue: () => backendWith(EMBEDDED_EPG_METHODS),
+                    },
+                ],
+            });
+            testWindow.electron = undefined;
+            const service = createService();
+
+            expect(service.isPwa).toBe(true);
+            expect(service.supportsEpg).toBe(true);
+            expect(service.supportsEpgFilePicker).toBe(false);
+            expect(service.supportsEpgMapping).toBe(false);
+            expect(service.supportsAppStateStorage).toBe(false);
+        });
+    });
 });
+
+function backendWith(
+    methods: readonly EpgRuntimeBackendMethod[]
+): Record<string, jest.Mock> {
+    return Object.fromEntries(methods.map((method) => [method, jest.fn()]));
+}
 
 function createPlaylistStorageBridge(): Record<string, jest.Mock> {
     return {

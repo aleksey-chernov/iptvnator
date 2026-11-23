@@ -1,5 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import {
+    EPG_RUNTIME_BACKEND,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
+import type { EpgRuntimeBackend } from '@iptvnator/shared/interfaces';
 import { EpgRuntimeBridgeService } from './epg-runtime-bridge.service';
 
 /** Spec-only double: capability flags are read-only getters on the real class. */
@@ -237,5 +241,80 @@ describe('EpgRuntimeBridgeService', () => {
         service.onProgress(callback);
 
         expect(onEpgProgress).toHaveBeenCalledWith(callback);
+    });
+    describe('with a provided EPG runtime backend', () => {
+        function createWithBackend(
+            backend: EpgRuntimeBackend | undefined
+        ): EpgRuntimeBridgeService {
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                providers: [
+                    EpgRuntimeBridgeService,
+                    {
+                        provide: RuntimeCapabilitiesService,
+                        useValue: runtimeCapabilities,
+                    },
+                    { provide: EPG_RUNTIME_BACKEND, useValue: () => backend },
+                ],
+            });
+            return TestBed.inject(EpgRuntimeBridgeService);
+        }
+
+        it('calls the provided backend and never window.electron', async () => {
+            const electronFetchEpg = jest.fn();
+            window.electron = {
+                ...window.electron,
+                fetchEpg: electronFetchEpg,
+            } as unknown as typeof window.electron;
+            const backend = {
+                fetchEpg: jest.fn().mockResolvedValue({ success: true }),
+                getCurrentProgramsBatch: jest
+                    .fn()
+                    .mockResolvedValue({ 'channel-1': null }),
+                onEpgProgress: jest.fn(),
+            };
+            runtimeCapabilities.supportsEpgImport = true;
+            runtimeCapabilities.supportsEpgCurrentProgramBatch = true;
+            runtimeCapabilities.supportsEpgProgress = true;
+            const bridge = createWithBackend(backend);
+            const callback = jest.fn();
+
+            await expect(
+                bridge.fetchEpg(['https://epg.example.com/guide.xml'])
+            ).resolves.toEqual({ success: true });
+            await expect(
+                bridge.getCurrentProgramsBatch(['channel-1'], { nowMs: 5 })
+            ).resolves.toEqual({ 'channel-1': null });
+            bridge.onProgress(callback);
+
+            expect(backend.fetchEpg).toHaveBeenCalledWith(
+                ['https://epg.example.com/guide.xml'],
+                undefined
+            );
+            expect(backend.getCurrentProgramsBatch).toHaveBeenCalledWith(
+                ['channel-1'],
+                { nowMs: 5 }
+            );
+            expect(backend.onEpgProgress).toHaveBeenCalledWith(callback);
+            expect(electronFetchEpg).not.toHaveBeenCalled();
+        });
+
+        it('answers null when the backend is missing or lacks the method', async () => {
+            runtimeCapabilities.supportsEpgImport = true;
+            runtimeCapabilities.supportsEpgProgramLookup = true;
+
+            const empty = createWithBackend({});
+            await expect(
+                empty.fetchEpg(['https://epg.example.com/guide.xml'])
+            ).resolves.toBeNull();
+            await expect(
+                empty.getChannelPrograms('channel-1')
+            ).resolves.toBeNull();
+
+            const none = createWithBackend(undefined);
+            await expect(
+                none.fetchEpg(['https://epg.example.com/guide.xml'])
+            ).resolves.toBeNull();
+        });
     });
 });
