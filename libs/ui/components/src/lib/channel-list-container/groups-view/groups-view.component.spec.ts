@@ -1,4 +1,7 @@
-import { CdkFixedSizeVirtualScroll } from '@angular/cdk/scrolling';
+import {
+    CdkFixedSizeVirtualScroll,
+    CdkVirtualScrollViewport,
+} from '@angular/cdk/scrolling';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -399,6 +402,23 @@ describe('GroupsViewComponent', () => {
         component.selectGroup('Movies');
         fixture.detectChanges();
         expect(selected).toEqual(['News', 'Movies']);
+    });
+
+    it('opens another group on its first channel, not at the previous scroll offset', () => {
+        component.selectGroup('News');
+        fixture.detectChanges();
+        const viewport = fixture.debugElement
+            .query(By.directive(CdkVirtualScrollViewport))
+            .injector.get(CdkVirtualScrollViewport);
+        const scrollToOffset = jest.spyOn(viewport, 'scrollToOffset');
+
+        component.selectGroup('Movies');
+        expect(scrollToOffset).toHaveBeenCalledWith(0);
+
+        // Re-selecting the shown group keeps its place.
+        scrollToOffset.mockClear();
+        component.selectGroup('Movies');
+        expect(scrollToOffset).not.toHaveBeenCalled();
     });
 
     it('retains a visible manual selection and falls back to the first visible group', () => {

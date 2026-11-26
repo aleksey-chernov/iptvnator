@@ -42,15 +42,15 @@ l'app desktop casserait sa mise à jour automatique).
 | --- | --- |
 | D-pad | se déplacer entre les éléments (flèche maintenue : un élément par image affichée) ; une page commence dans son contenu ; la barre de navigation à gauche est un menu latéral : ◀ en début de ligne l'ouvre sur le dernier élément utilisé, ▲ ▼ y restent jusqu'aux réglages, ▶ revient sur l'élément d'où on l'a ouvert ; Retour revient sur l'élément d'où l'on est parti ; sur l'image : ◀ ▶ = recherche, ▲ ▼ = quitter l'image / contrôles ; dans un champ texte, les flèches déplacent le curseur tant qu'il peut bouger |
 | OK | activer ; sur l'image : plein écran ; sur un champ texte : clavier. Un appui maintenu vaut une activation |
-| Retour | fermer dialogue/menu → quitter le plein écran → fermer le guide des programmes → page précédente → (2×) quitter l'app ; **appui long** : réglages de IPTVnator (télécommandes sans touche Menu) |
+| Retour | fermer dialogue/menu → quitter le plein écran → fermer le guide des programmes → depuis le volet de programme, revenir à sa chaîne → page précédente → (2×) quitter l'app ; **appui long** : réglages de IPTVnator (télécommandes sans touche Menu) |
 | Menu | menu contextuel de l'élément ; sur l'image : ouvrir le flux dans VLC ; **appui long** : réglages de IPTVnator. La touche menu contextuel HDMI-CEC et Y d'une manette font de même |
 | ▶⏸ ⏪ ⏩ | lecture/pause, −15 s, +30 s |
 
 ## Guide des programmes (EPG)
 
 Pour les playlists M3U, l'app affiche le guide XMLTV d'IPTVnator : le programme
-en cours sous le nom de chaque chaîne, la grille horaire à côté du lecteur et le
-guide des programmes avec sa recherche.
+en cours sous le nom de chaque chaîne et, à côté de la liste des chaînes, le
+programme de la chaîne sélectionnée.
 
 - **Sources** : le guide indiqué dans l'en-tête de la playlist (`url-tvg`,
   `x-tvg-url` ou `tvg-url`) et les URL de **Settings → EPG**, en `http`/`https`,
@@ -61,11 +61,26 @@ guide des programmes avec sa recherche.
   **Playlist info → EPG sources → Refresh EPG** le télécharge tout de
   suite. **Settings → EPG → Clear EPG data** efface les programmes et retélécharge
   les guides utilisés.
-- **Télécommande** : le bouton du guide (icône de grille) dans la grille horaire
-  ouvre le guide sur la chaîne en cours ; ▲ ▼ changent de chaîne, ◀ ▶ de
-  programme, OK lance la chaîne, Menu sur un programme ouvre sa fiche ; ▲ sur
-  la première chaîne mène à la barre
-  d'outils (jour, maintenant, recherche) ; Retour ferme le guide.
+- **Affichage TV** : avec le lecteur intégré activé (par défaut), la page des
+  chaînes, ses vues favoris et récents, ainsi que les collections Favoris et
+  Récemment regardés, montrent à côté de la liste un volet de programme au
+  lieu d'une image : la chaîne de la ligne sélectionnée (le volet la suit
+  quand la sélection s'y arrête 0,2 s), le programme en cours avec le temps
+  restant et sa description complète, puis la suite sur au moins 12 heures, au-delà de
+  minuit. L'image ne
+  revient que si le lecteur web sert : lecteur intégré désactivé, échec du
+  lecteur intégré ou **Return to web player**. Les lignes n'ont plus de bouton
+  (i), et la grille du guide, la frise horaire, leurs boutons et le réglage
+  **Guide view** sont masqués ; lecteur intégré désactivé, l'app garde la
+  disposition du bureau, guide compris.
+- **Télécommande** : une chaîne est un seul arrêt, encadré en entier ; ▶ mène
+  dans le volet sur le programme en cours, et OK maintenu (0,6 s) ajoute ou
+  retire le favori (un ♥ marque les favoris) ; ▲ ▼ passent d'un programme à l'autre et montrent sa
+  description ; ▲ depuis le programme en cours mène au choix du jour, sur le jour
+  suivant (OK change de jour ; pas de jours passés, 3 jours à l'avance au
+  plus) ; ◀ depuis le volet revient à la ligne d'où
+  l'on vient, Retour au début de cette ligne ; OK sur un programme lance la
+  chaîne dans le lecteur intégré.
 - **Limites** : 20 guides au plus ; programmes de la veille à deux semaines ;
   un guide sans programme pour ces dates est refusé (vérifiez la date et
   l'heure de l'appareil) et l'ancien est gardé. Pas encore : association

@@ -77,7 +77,12 @@ from the configured `--www` directory, with symbolic links confined to that dire
   On the top bar and the page, arrows go where they point: Up/Down never land on
   the rail and skip items far to the side when something lies that way, and
   Left/Right stay in the row or enter a list beside it, so Right at the end of a
-  row does nothing. A loaded page starts in its content (the dashboard on
+  row does nothing. The step back out of a part of the page entered sideways
+  (the schedule pane beside a channel list) returns to where that step came
+  from, not to whatever row is level or the rail, and Back from an element
+  marked `data-tv-back-returns` returns to the start of that row. Up/Down at the
+  end of a stacked list (the last channel, a day's last programme) stay in it
+  instead of jumping aside. A loaded page starts in its content (the dashboard on
   **Watch live**), also when the content renders after the top bar. Back returns
   to the item focused when you left the page, such as the dashboard card that
   opened a channel.
@@ -128,8 +133,8 @@ IPTVnator).
 ## Programme guide (EPG)
 
 For M3U playlists the app shows IPTVnator's XMLTV guide: the programme on air
-under each channel name, the schedule beside the player, and the programme guide
-with its search.
+under each channel name and, beside the channel list, the schedule of the
+focused channel.
 
 - **Sources**: the playlist's own guide (`url-tvg`, `x-tvg-url` or `tvg-url` in
   its `#EXTM3U` header) and the URLs in **Settings → EPG**. Links must be
@@ -153,13 +158,25 @@ with its search.
   Guides that no playlist or setting uses any more are dropped. **Settings → EPG
   → Clear EPG data** removes the programmes and downloads the guides in use
   again.
-- **Remote**: the guide button (grid icon) in the schedule panel opens the guide
-  on the playing channel. ▲ ▼ move between channels, ◀ ▶ between programmes, OK
-  plays the channel, Menu on a programme opens its details. ▲ on the first
-  channel reaches the toolbar (day, now,
-  channels shown, zoom, filter, programme search). Back closes a programme's
-  details, then the guide, and returns to where it was opened. The import panel
-  is skipped by the D-pad unless it offers Retry.
+- **TV layout**: with the built-in player on (the default), the channel page,
+  its favourites and recent views, and the Favourites and Recently viewed
+  collections put a schedule pane beside the channel list instead of a picture:
+  the focused row's channel (it follows the focus once it rests on a row for
+  0.2 s), what is on now with its time left and full description, then what
+  follows for at least the next 12 hours, past midnight. A channel without a guide says so. The picture area comes back
+  only when the web player is used: built-in player off, a built-in playback
+  that failed, or **Return to web player**. Channel rows have no details (i)
+  button, and the programme guide table, the timeline, their buttons and the
+  **Guide view** setting are hidden; with the built-in player off the app keeps
+  the desktop layout, guide included.
+- **Remote**: a channel row is one stop, ringed whole; ▶ from it goes into
+  the pane on the programme on now, and OK held on it (0.6 s) adds or removes
+  the favourite (a ♥ marks favourites). ▲ ▼ move one programme at a time and show its description;
+  ▲ from the programme on now reaches the day switch on its next-day button (OK
+  changes the day; no past days, up to 3 days ahead). ◀ from anywhere in the pane returns to the row it was
+  entered from, Back to the start of that row. OK on any programme plays the
+  channel in the built-in player. The import panel is skipped by the D-pad
+  unless it offers Retry.
 - **Limits**: up to 20 guides; a guide of up to 1 GB uncompressed; a download
   stops after 1 minute without data from the server, 5 minutes without import
   progress, or 30 minutes in all. A guide with almost
@@ -338,7 +355,7 @@ includes the matching FFmpeg source archive with its artifacts.
 | --- | --- |
 | D-pad | move between elements (landing on a text field does not open the keyboard); on the picture: ◀ ▶ seek, ▲ ▼ leave the picture / reach the controls; in a text field the arrows move the caret until it cannot move further; in the source switcher's search: ▲ ▼ highlight a source without leaving the field |
 | OK | activate; on the picture: fullscreen; on a text field: keyboard. A held OK is one activation |
-| Back | close dialog/menu → leave fullscreen → close the programme guide → previous page → (twice) exit the app; **hold**: IPTVnator settings (remotes without a Menu key) |
+| Back | close dialog/menu → leave fullscreen → close the programme guide → from the schedule pane, back to its channel row → previous page → (twice) exit the app; **hold**: IPTVnator settings (remotes without a Menu key) |
 | Menu | context menu of the focused item; on the picture: open the stream in VLC; **long press**: IPTVnator settings. The HDMI-CEC context-menu key and Y on a game controller do the same |
 | ▶⏸ ⏪ ⏩ | play/pause, −15 s, +30 s |
 | ▲ ▼ CH+ CH− | in the built-in player, on live TV from a channel list with the controls hidden: previous / next channel |

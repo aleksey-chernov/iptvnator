@@ -136,6 +136,12 @@
     --region-accent: #f5a623;
 }
 
+// The Android TV shell: the section keeps its frame without the source-type
+// tint, which a TV panel shows as a brown bar over the list links.
+:host-context(html.tv-shell) .rail-context-region {
+    --region-accent: var(--mat-sys-outline-variant);
+}
+
 @keyframes region-enter {
     from {
         opacity: 0;

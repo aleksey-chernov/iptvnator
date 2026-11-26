@@ -13,7 +13,10 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { ScrollingModule } from '@angular/cdk/scrolling';
+import {
+    CdkVirtualScrollViewport,
+    ScrollingModule,
+} from '@angular/cdk/scrolling';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -116,6 +119,7 @@ export class GroupsViewComponent {
     );
     readonly groupSearchInput =
         viewChild<ElementRef<HTMLInputElement>>('groupSearchInput');
+    private readonly channelsViewport = viewChild(CdkVirtualScrollViewport);
 
     /** Grouped channels object */
     readonly groupedChannels = input.required<{ [key: string]: Channel[] }>();
@@ -466,6 +470,10 @@ export class GroupsViewComponent {
     });
 
     selectGroup(groupKey: string): void {
+        // Another group opens on its first channel, not at the last one's offset.
+        if (groupKey !== this.selectedGroupKey()) {
+            this.channelsViewport()?.scrollToOffset(0);
+        }
         this.selectedGroupKey.set(groupKey);
     }
 

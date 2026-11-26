@@ -14,8 +14,13 @@
  *                      format (or video.js is in error) —,
  *                      soft keyboard on text fields).
  *   Back             → window.__tvShell.back(): closes overlays (Escape), leaves
- *                      fullscreen, closes the programme guide (Escape), goes back
- *                      in history, finally asks the shell to exit.
+ *                      fullscreen, closes the programme guide (Escape), returns from
+ *                      a [data-tv-back-returns] pane (the TV schedule beside a channel
+ *                      list) to the row it was entered from, goes back in history,
+ *                      finally asks the shell to exit.
+ *   Left/Right       → along the row, or into a list beside it; the step back out of
+ *                      the part of the page a sideways step entered returns to where
+ *                      that step came from.
  *   Programme guide  → inside its grid the guide's own keyboard controller owns the
  *                      arrows (Up from the first row leaves to its toolbar); Menu on
  *                      a programme opens its details.
@@ -35,6 +40,13 @@
 
     var DIR = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
     var FOCUS_CLASS = 'tv-focus';
+    var FOCUS_INSET_CLASS = 'tv-focus-inset';
+    /** A focused element whose ring is drawn on an ancestor marked data-tv-ring (a whole list row). */
+    var FOCUS_HOST_CLASS = 'tv-focus-host';
+    /** OK held this long on an element marked data-tv-long-press is a long press, not a click. */
+    var OK_LONG_PRESS_MS = 600;
+    /** How far the ring reaches outside its element: outline 3px + offset 2px + shadow 3px. */
+    var RING_REACH = 8;
     var MADE_FOCUSABLE = 'data-tv-focusable';
     var MARQUEE_CLASS = 'tv-marquee';
     var MEDIA_URL_RE = /\.(m3u8|m3u|ts|mp4|mkv|avi|mov|webm|mpd|aac|mp3|flac)(\?|#|$)|\/(live|movie|movies|series|play|stream|hls|dash|radio)\//i;
@@ -52,6 +64,12 @@
     var TOP_BAR_SELECTOR = 'header.workspace-header';
     var railMemory = null; // the rail item focused last: Left opens the rail there
     var pageMemory = null; // the top bar or page item focused last, on this page: Right returns there
+    // The last sideways step into another part of the page: { from, branch, dir }. The step back
+    // out of `branch` returns to `from` (Left returns to the previous position); Back from a
+    // [data-tv-back-returns] pane returns to the start of the list row `from` is in (rowStart).
+    // Each such step replaces it, and a page change drops it; it applies while focus is in `branch`.
+    var sideEntry = null;
+    var OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
     var restoringBack = false; // Back is placing focus: the generic refocus stands aside
     var lastMediaUrl = null;
     // MediaSource playback sessions (see installMediaSourceTracking): the first
@@ -66,6 +84,8 @@
     var navDepth = 0;
     var exitArmedUntil = 0;
     var lastArrowAt = 0;
+    // OK held on an element marked data-tv-long-press: { el, target, fired, timer } until its keyup.
+    var okHold = null;
     var heldArrow = null; // arrow pressed and not released yet: only its keydowns can be queued repeats
     var movePainted = true; // the last D-pad move has reached the screen (a held key waits for it)
     var keepScreenOn = false;
@@ -109,6 +129,9 @@
             '.' + FOCUS_CLASS + '{outline:3px solid var(--app-focus-ring,#7cc4ff)!important;outline-offset:2px!important;' +
             'scroll-margin:32px;box-shadow:0 0 0 3px rgba(0,0,0,.55)!important;border-radius:6px}' +
             'video.' + FOCUS_CLASS + '{outline-offset:-3px!important}' +
+            // A ring that its list would cut off (a full-width item in a clipping column) is drawn inside.
+            '.' + FOCUS_CLASS + '.' + FOCUS_INSET_CLASS + '{outline-offset:-3px!important;box-shadow:none!important}' +
+            '.' + FOCUS_CLASS + '.' + FOCUS_HOST_CLASS + '{outline:none!important;box-shadow:none!important}' +
             // In fullscreen the picture fills the screen, so a ring on it (or on the fullscreen
             // root itself) is a frame around the TV, not a focus cue. Controls inside keep theirs.
             '.' + FOCUS_CLASS + ':fullscreen,:fullscreen video.' + FOCUS_CLASS + ',' +
@@ -523,8 +546,33 @@
     }
 
     // ---------------------------------------------------------------- focus
+    /** The nearest ancestor that clips `el`'s overflow would cut the ring off. */
+    function ringClipped(el) {
+        var r = el.getBoundingClientRect();
+        for (var node = el.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+            var cs = getComputedStyle(node);
+            var clipX = cs.overflowX !== 'visible', clipY = cs.overflowY !== 'visible';
+            if (!clipX && !clipY) continue;
+            var c = node.getBoundingClientRect();
+            return (clipX && (r.left - RING_REACH < c.left || r.right + RING_REACH > c.right)) ||
+                (clipY && (r.top - RING_REACH < c.top || r.bottom + RING_REACH > c.bottom) &&
+                    // A list that scrolls brings the row in with its scroll margin.
+                    !(node.scrollHeight > node.clientHeight + 1));
+        }
+        return false;
+    }
+
     function paintFocus(el) {
         el.classList.add(FOCUS_CLASS);
+        // A row marked data-tv-ring takes the ring for the control that has the focus inside it.
+        var ring = el.parentElement && el.parentElement.closest('[data-tv-ring]');
+        if (ring) {
+            el.classList.add(FOCUS_HOST_CLASS);
+            ring.classList.add(FOCUS_CLASS);
+            ring.classList.toggle(FOCUS_INSET_CLASS, ringClipped(ring));
+        } else {
+            el.classList.toggle(FOCUS_INSET_CLASS, ringClipped(el));
+        }
         startMarquee(el);
         var surface = controlSurface(el);
         if (surface && el.type === 'range') surface = surface.querySelector('.player-controls__timeline-track') || surface;
@@ -577,9 +625,24 @@
         }, 0);
     }
 
+    /**
+     * The ancestors that hide their horizontal overflow (a channel column), with their offsets:
+     * scrollIntoView would still shift them sideways to fit the ♥ and its scroll margin, and
+     * the whole column would jump. A user cannot scroll them sideways, nor should the focus.
+     */
+    function sidewaysPinned(el) {
+        var out = [];
+        for (var node = el.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+            if (node.scrollWidth <= node.clientWidth + 1) continue;
+            var ox = getComputedStyle(node).overflowX;
+            if (ox === 'hidden' || ox === 'clip') out.push({ el: node, left: node.scrollLeft });
+        }
+        return out;
+    }
+
     function setFocus(el, opts) {
         var previous = document.querySelectorAll('.' + FOCUS_CLASS);
-        for (var i = 0; i < previous.length; i++) previous[i].classList.remove(FOCUS_CLASS);
+        for (var i = 0; i < previous.length; i++) previous[i].classList.remove(FOCUS_CLASS, FOCUS_INSET_CLASS, FOCUS_HOST_CLASS);
         holdKeyboard(el);
         try {
             el.focus({ preventScroll: true });
@@ -587,6 +650,7 @@
             el.focus();
         }
         paintFocus(el);
+        var pinned = sidewaysPinned(el);
         try {
             el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); // never animated
         } catch (e) {
@@ -595,6 +659,9 @@
             } catch (e2) {
                 /* ignore */
             }
+        }
+        for (var p = 0; p < pinned.length; p++) {
+            if (pinned[p].el.scrollLeft !== pinned[p].left) pinned[p].el.scrollLeft = pinned[p].left;
         }
         lastRect = rectOf(el);
         movePainted = false;
@@ -697,8 +764,59 @@
         return r.bottom > src.top && r.top < src.bottom;
     }
 
+    /**
+     * A sideways step reaches a part of the page beside the source even where nothing in it is
+     * level (a schedule pane or a group column shorter than the list scrolled to its end): the
+     * part entered, as tall as the source's level, lies wholly that way.
+     */
+    function besidePart(dir, el, from, src) {
+        var r = branchOf(el, from).getBoundingClientRect();
+        var aside = dir === 'right' ? r.left >= src.right - 1 : r.right <= src.left + 1;
+        return aside && r.bottom > src.top && r.top < src.bottom;
+    }
+
     function usable(el) {
         return !!el && el.isConnected && inView(el.getBoundingClientRect()) && qualifies(el);
+    }
+
+    /** The outermost ancestor of `el` (or `el`) that does not hold `from`: the part a step enters. */
+    function branchOf(el, from) {
+        var node = el;
+        while (node.parentElement && node.parentElement !== document.body && !node.parentElement.contains(from)) {
+            node = node.parentElement;
+        }
+        return node;
+    }
+
+    /** The step back out of the part a sideways step entered: where that step came from, else null. */
+    function sideReturn(dir, from, next) {
+        var entry = sideEntry;
+        if (!entry || entry.dir !== OPPOSITE[dir] || !entry.branch.isConnected || !entry.branch.contains(from)) return null;
+        if (next && entry.branch.contains(next.el)) return null;
+        return usable(entry.from) ? entry.from : null;
+    }
+
+    /**
+     * The first stop of the list row that holds `el` (a channel row's main button for its ♥), else
+     * `el`: the row is its largest ancestor that holds no other entry of `el`'s stacked list.
+     */
+    function rowStart(el) {
+        var list = stackedList(el, null);
+        if (!list) return el;
+        var row = el;
+        while (row.parentElement && row.parentElement !== list.box && row.parentElement.querySelectorAll(list.sel).length === 1) {
+            row = row.parentElement;
+        }
+        var stops = candidates(row, null);
+        return stops.length ? stops[0].el : el;
+    }
+
+    /** Remembers a sideways step that entered another part of the page (sideReturn, api.back). */
+    function noteSideStep(dir, from, to) {
+        var previous = sideEntry;
+        // A step inside the part entered last (between a pane's buttons) keeps the way back out.
+        if (previous && previous.branch.isConnected && previous.branch.contains(from) && previous.branch.contains(to)) return;
+        sideEntry = { from: from, branch: branchOf(to, from), dir: dir };
     }
 
     // The rail is a side menu: Left opens it on the item used there last (else the current page's
@@ -747,6 +865,13 @@
         } finally {
             reach.top = reach.right = reach.bottom = reach.left = 0;
         }
+        // Up/Down at the end of a stacked list (the last channel, the last programme of a schedule)
+        // stay in it, scrolling it when it can, rather than jumping aside to whatever lies nearest:
+        // out of the list only straight on (a schedule beside a short group is in the cone).
+        if (vertical && next && exclude && scope === document && !beamsOverlap(dir, src, rectOf(next.el))) {
+            var own = stackedList(exclude, null);
+            if (own && !own.box.contains(next.el)) next = null;
+        }
         var placed = false; // chosen by the rail rules below rather than by geometry
         if (inRail && dir === 'right') {
             var exit = railExit(exclude);
@@ -760,7 +885,14 @@
             // beside it. With nothing level that way, Left opens the rail and Right stays,
             // instead of a diagonal jump into another row (Left from a card to the hero button
             // above it, Right from the hero to a card's More button below).
-            if (next && !beamsOverlap(dir, src, rectOf(next.el)) && !besideList(next.el, exclude, src)) next = null;
+            if (next && !beamsOverlap(dir, src, rectOf(next.el)) && !besideList(next.el, exclude, src) &&
+                !besidePart(dir, next.el, exclude, src)) next = null;
+            // A rail icon level with a row low on the screen is nearer than a shorter column
+            // beside the list (groups): that column comes first, the rail only after it.
+            if (dir === 'left' && rail && (!next || rail.contains(next.el)) && !rail.contains(exclude)) {
+                var aside = findNext(dir, src, scope, exclude, rail, false);
+                if (aside && besidePart(dir, aside.el, exclude, src)) next = aside;
+            }
             if (dir === 'left' && (!next || rail.contains(next.el))) {
                 var entry = railEntry(rail);
                 if (entry) {
@@ -772,6 +904,16 @@
         // A sideways step into another list (categories to channels and back) lands on that list's
         // selected entry, else its first, instead of whichever entry is level with the source.
         if (next && !placed && exclude && !vertical) next = { el: listEntry(next.el, exclude) };
+        // Left returns to the previous position: the step back out of the part of the page a
+        // sideways step entered (a schedule beside a channel list) lands where that step came from,
+        // not on whichever row is level, nor in the rail. The picture keeps its own rule below.
+        var sideways = !vertical && scope === document && exclude && exclude.tagName !== 'VIDEO' && exclude.tagName !== 'AUDIO';
+        var returning = sideways ? sideReturn(dir, exclude, next) : null;
+        if (returning) {
+            sideEntry = null; // that way back is used up
+            next = { el: returning };
+            placed = true;
+        }
         // Channel list beside a preview player: keep the row's own actions reachable. When
         // Right leaves the row, prefer the picture over unrelated controls beside the list.
         // Left from that picture returns to the playing channel, not an overlay button in its
@@ -803,6 +945,9 @@
             }
         }
         if (next) {
+            if (sideways && !returning && !next.el.closest(RAIL_SELECTOR) && !exclude.closest(RAIL_SELECTOR)) {
+                noteSideStep(dir, exclude, next.el);
+            }
             setFocus(next.el);
             return true;
         }
@@ -1089,6 +1234,23 @@
                 openKeyboard(active);
                 return; // otherwise let the app submit on Enter if it wants to
             }
+            // An element with a long press (a channel row: hold OK for its favourite) activates on
+            // the keyup instead: OK held OK_LONG_PRESS_MS sends it tv-long-press, no click. The
+            // shell drops OK's key repeats, so the hold is timed from the keydown to the keyup.
+            var holdable = active.closest('[data-tv-long-press]');
+            if (holdable) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                if (okHold) return; // a repeat (a desktop keyboard's)
+                var hold = { el: active, target: holdable, fired: false, timer: 0 };
+                okHold = hold;
+                hold.timer = setTimeout(function () {
+                    if (okHold !== hold || document.activeElement !== hold.el) return;
+                    hold.fired = true;
+                    hold.target.dispatchEvent(new CustomEvent('tv-long-press', { bubbles: true }));
+                }, OK_LONG_PRESS_MS);
+                return;
+            }
             // Android's DPAD_CENTER maps to Enter. Native checkboxes/radios only activate
             // with Space in a browser, so handle OK explicitly and prevent form submission.
             if ((active.tagName === 'INPUT' && /^(checkbox|radio)$/.test(active.type)) || active.hasAttribute(MADE_FOCUSABLE)) {
@@ -1204,6 +1366,15 @@
             active.blur();
             lastRect = rectOf(active);
             if (focusFirst(null, active)) return true;
+        }
+        // A pane beside a list (the TV schedule pane) sends Back to the row it was entered from.
+        var returnsTo = active && active.closest && active.closest('[data-tv-back-returns]') && sideEntry &&
+            sideEntry.branch.contains(active) && usable(sideEntry.from) ? sideEntry.from : null;
+        if (returnsTo && usable(rowStart(returnsTo))) returnsTo = rowStart(returnsTo);
+        if (returnsTo) {
+            sideEntry = null;
+            setFocus(returnsTo);
+            return true;
         }
         // The app's own page-level Back lives in the workspace header. Match it by its
         // stable hooks (component class and the test id upstream relies on), not by the
@@ -1340,7 +1511,8 @@
         // The channel changed meanwhile (the built-in player switched it): land on the row of the
         // channel now playing (the list marks it active), not the one OK was pressed on.
         function playingRow() {
-            if (!target.closest || !target.closest('.channel-list-item')) return null;
+            // From a channel row, or from the schedule pane beside the list (a programme's OK).
+            if (!target.closest || !target.closest('.channel-list-item,[data-tv-back-returns]')) return null;
             var playing = playingChannelName();
             if (!playing || playing === playingBefore) return null;
             var row = document.querySelector('.channel-list-item.active button.channel-content');
@@ -1904,6 +2076,7 @@
             navDepth += 1;
             rememberFocus();
             pageMemory = null; // a new page: Right from the rail goes to its start
+            sideEntry = null;
             var result = pushState.apply(this, arguments);
             scheduleRefocus();
             return result;
@@ -1911,6 +2084,7 @@
         window.addEventListener('popstate', function () {
             if (navDepth > 0) navDepth -= 1;
             pageMemory = null;
+            sideEntry = null;
             if (navigationScope() !== document) {
                 scheduleRefocus();
                 return;
@@ -2025,7 +2199,7 @@
             var t = e.target;
             if (!t || t === document.body || t.nodeType !== 1) return;
             var previous = document.querySelectorAll('.' + FOCUS_CLASS);
-            for (var i = 0; i < previous.length; i++) if (previous[i] !== t) previous[i].classList.remove(FOCUS_CLASS);
+            for (var i = 0; i < previous.length; i++) if (previous[i] !== t) previous[i].classList.remove(FOCUS_CLASS, FOCUS_INSET_CLASS, FOCUS_HOST_CLASS);
             paintFocus(t);
             lastRect = rectOf(t);
             if (!t.closest('.cdk-overlay-pane') && !document.querySelector(GUIDE_SELECTOR)) outsideGuideFocus = t;
@@ -2057,9 +2231,20 @@
         // Keyups arrive in queue order: a keydown after one is a new press, however late it runs.
         document.addEventListener('keyup', function (e) {
             if (DIR[e.key]) heldArrow = null;
+            if (e.key === 'Enter' && okHold) {
+                var hold = okHold;
+                okHold = null;
+                clearTimeout(hold.timer);
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                // A short press: the click the keydown held back.
+                if (!hold.fired && document.activeElement === hold.el) hold.el.click();
+            }
         }, true);
         window.addEventListener('blur', function () {
             heldArrow = null;
+            if (okHold) clearTimeout(okHold.timer);
+            okHold = null;
         });
         // Initial focus once Angular has rendered something. Content loads after the top bar and
         // the rail (the dashboard's rows come from storage): a start there is provisional, and
