@@ -22,6 +22,7 @@
                 "
                 [isDraggable]="!hasSearchTerm()"
                 [logo]="getLogoForChannel(channel)"
+                [paneRow]="channel"
                 [showEpg]="shouldShowEpg()"
                 [isRadio]="channel?.radio === 'true'"
                 [epgProgram]="

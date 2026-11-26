@@ -265,6 +265,16 @@
     color: var(--app-muted-color);
 }
 
+.favorite-mark {
+    flex-shrink: 0;
+    margin-inline: auto 6px;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: inherit;
+    opacity: 0.76;
+}
+
 .action-buttons {
     flex-shrink: 0;
     display: flex;

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -5,6 +6,7 @@ import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access'
 import {
     RuntimeCapabilitiesService,
     ServerStorageStatusService,
+    TvModeService,
 } from '@iptvnator/services';
 import { EMBEDDED_MPV_SUPPORT_RECHECK_MS } from '@iptvnator/shared/interfaces';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
@@ -37,10 +39,15 @@ interface RuntimeStub {
     supportsEmbeddedMpv: boolean;
 }
 
-function setup(runtime: Partial<RuntimeStub> = {}, serverStorage = false) {
+function setup(
+    runtime: Partial<RuntimeStub> = {},
+    serverStorage = false,
+    tvMode = false
+) {
     const router = { navigate: jest.fn().mockResolvedValue(true) };
     TestBed.configureTestingModule({
         providers: [
+            { provide: TvModeService, useValue: { active: signal(tvMode) } },
             {
                 provide: ServerStorageStatusService,
                 useValue: { isActive: () => serverStorage },
@@ -144,6 +151,19 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('epg-sources');
         expect(entries).not.toContain('prefer-uploaded-epg');
         expect(entries).not.toContain('epg-clear-data');
+    });
+
+    it('drops the guide layout choice in TV mode, which always shows its schedule pane', () => {
+        const { service } = setup(
+            { supportsEpg: true, supportsProviderEpg: true },
+            false,
+            true
+        );
+
+        const entries = service.visibleEntries().map(({ id }) => id);
+
+        expect(entries).toContain('epg-offset');
+        expect(entries).not.toContain('epg-view-mode');
     });
 
     it('offers the desktop rows that need no probe on a capable runtime', () => {

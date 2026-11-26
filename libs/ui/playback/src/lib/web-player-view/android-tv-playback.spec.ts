@@ -199,6 +199,25 @@ it('keeps a failed attempt only for an explicit return to the same web player', 
     }
 });
 
+it('is handed off while the built-in player has the stream, not after it failed or on return', () => {
+    const { clear, playback, open, reply } = setup();
+    try {
+        expect(playback.handedOff()).toBe(false);
+        const id = open();
+        expect(playback.handedOff()).toBe(true);
+        reply(id, false);
+        expect(playback.handedOff()).toBe(true);
+        playback.returnToWeb();
+        expect(playback.handedOff()).toBe(false);
+
+        reply(open(), false, 0, 9000, true);
+        expect(playback.suspended()).toBe(true);
+        expect(playback.handedOff()).toBe(false);
+    } finally {
+        clear();
+    }
+});
+
 it('cancels the posted native launch when retrying the web player', () => {
     const { clear, events, open, playback, postMessage, reply } = setup();
     try {

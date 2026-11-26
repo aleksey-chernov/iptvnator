@@ -1,4 +1,4 @@
-import { inject, Injectable, Injector } from '@angular/core';
+import { inject, Injectable, Injector, signal } from '@angular/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, from, Observable, of } from 'rxjs';
@@ -39,10 +39,18 @@ export class EpgService {
     private readonly sourceSettings = inject(EpgSourceSettingsService);
     private readonly epgPreferences = inject(EpgPreferencesService);
 
+    /**
+     * Counts changes of the stored programmes (an import, a mapping, a
+     * changed source set), for views that keep their own schedule reads.
+     */
+    private readonly scheduleRevisionState = signal(0);
+    readonly scheduleRevision = this.scheduleRevisionState.asReadonly();
+
     constructor() {
         let wasEnabled = this.epgPreferences.enabled();
         this.sourceSettings.changed$.subscribe(() => {
             this.clearCache();
+            this.scheduleRevisionState.update((revision) => revision + 1);
             this.currentEpgPrograms.next([]);
             const enabled = this.epgPreferences.enabled();
             this.epgAvailable.next(enabled);
@@ -188,6 +196,42 @@ export class EpgService {
     }
 
     /**
+     * A channel's schedule, read without making it the open channel's (the
+     * TV schedule pane follows the focused row, not the playing one). Empty
+     * when EPG is off, the runtime has no programme reads, or the read fails
+     * or takes longer than `timeoutMs`.
+     */
+    readChannelSchedule(
+        channelId: string,
+        archiveDays = 0,
+        timeoutMs = 5000
+    ): Promise<EpgProgram[]> {
+        if (
+            !channelId ||
+            !this.epgPreferences.enabled() ||
+            !this.epgBridge.supportsProgramLookup
+        ) {
+            return Promise.resolve([]);
+        }
+        const read = Promise.all([
+            this.epgBridge.getChannelPrograms(channelId, {
+                nowMs: this.epgClockMs(),
+                ...(archiveDays > 0 ? { archiveDays } : {}),
+            }),
+            import('./epg-program-normalization.util'),
+        ]).then(([programs, { normalizeEpgPrograms }]) =>
+            normalizeEpgPrograms(programs ?? [])
+        );
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<EpgProgram[]>((resolve) => {
+            timer = setTimeout(() => resolve([]), timeoutMs);
+        });
+        return Promise.race([read, late])
+            .catch(() => [])
+            .finally(() => clearTimeout(timer));
+    }
+
+    /**
      * A channel without an EPG key was opened: its panel is empty, and a
      * later refill must not bring back the previous channel's schedule.
      */
@@ -202,6 +246,7 @@ export class EpgService {
      */
     refreshEpgData(): void {
         this.clearCache();
+        this.scheduleRevisionState.update((revision) => revision + 1);
         this.withScheduleFeed((feed) => feed.refill());
     }
 

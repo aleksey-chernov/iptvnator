@@ -98,6 +98,7 @@
             ) {
                 <div
                     class="video-player"
+                    [class.video-player--tv]="tvPane.active()"
                     [attr.data-player-shortcuts-suspended]="
                         guideOpen() ? '' : null
                     "
@@ -163,7 +164,11 @@
 
             @if (guideOpen()) {
                 <app-epg-guide class="epg-guide-host" (close)="closeGuide()" />
-            } @else if (supportsEpg && activeChannel.radio !== 'true') {
+            } @else if (
+                supportsEpg &&
+                activeChannel.radio !== 'true' &&
+                !tvPane.active()
+            ) {
                 @let canCollapseEpgPanel =
                     shouldShowInlinePlayer(activeChannel);
                 <div
@@ -264,10 +269,24 @@
         }
     } @else if (isSidebarCollapsed()) {
         <app-channel-list-hidden-state (restore)="toggleSidebar()" />
-    } @else {
+    } @else if (!tvPane.active()) {
         <app-portal-empty-state
             icon="live_tv"
             [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
+        />
+    }
+
+    <!-- TV mode: the focused row's schedule, under the picture while the web
+         player is in use (it collapses while the built-in player plays). -->
+    @if (
+        tvPane.active() &&
+        !showMovieDetail() &&
+        (activeChannel() || !isSidebarCollapsed())
+    ) {
+        <app-epg-tv-pane
+            [view]="tvPane.view()"
+            [offsetMinutes]="epgOffsetMinutes()"
+            (play)="tvPane.play()"
         />
     }
 </div>

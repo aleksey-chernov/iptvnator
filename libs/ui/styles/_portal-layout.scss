@@ -133,6 +133,18 @@
         }
     }
 
+    // TV mode (Android TV shell with its built-in player): the picture area
+    // collapses while the built-in player has the stream, and the focused
+    // row's schedule pane fills the column (under the picture otherwise).
+    .video-player--tv:has(> app-web-player-view.web-player-view--handed-off) {
+        display: none;
+    }
+
+    .content-container > app-epg-tv-pane {
+        flex: 1 1 0;
+        min-height: 0;
+    }
+
     .epg {
         flex: 1 1 0;
         min-height: 0;

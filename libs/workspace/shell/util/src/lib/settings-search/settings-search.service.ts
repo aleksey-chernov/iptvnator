@@ -5,6 +5,7 @@ import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access'
 import {
     RuntimeCapabilitiesService,
     ServerStorageStatusService,
+    TvModeService,
 } from '@iptvnator/services';
 import {
     EmbeddedMpvSupport,
@@ -34,6 +35,7 @@ import {
 export class SettingsSearchService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly serverStorageStatus = inject(ServerStorageStatusService);
+    private readonly tvMode = inject(TvModeService);
     private readonly vodSourceDiscovery = inject(VodSourceDiscoveryService);
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
@@ -62,6 +64,7 @@ export class SettingsSearchService {
                 epgSources ||
                 runtime.supportsEpg ||
                 runtime.supportsProviderEpg,
+            'epg-view-mode': !this.tvMode.active(),
             'remote-control': runtime.supportsRemoteControl,
             'startup-window-mode': runtime.supportsStartupWindowMode,
             'portal-connectivity-guard':

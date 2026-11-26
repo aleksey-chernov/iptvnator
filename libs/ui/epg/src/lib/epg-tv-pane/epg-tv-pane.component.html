@@ -1,0 +1,142 @@
+@let v = view();
+@let s = paneSchedule();
+
+<section
+    class="tv-pane"
+    data-tv-back-returns
+    [attr.aria-label]="'EPG.GUIDE.TITLE' | translate"
+>
+    <header class="tv-pane__head">
+        <span class="tv-pane__title-group">
+            <span class="tv-pane__logo" aria-hidden="true">
+                @if (v?.logo && !logoFailed()) {
+                    <img
+                        [src]="v?.logo"
+                        alt=""
+                        (error)="logoFailed.set(true)"
+                    />
+                } @else {
+                    <mat-icon>live_tv</mat-icon>
+                }
+            </span>
+            <h2 class="tv-pane__channel">{{ v?.name }}</h2>
+        </span>
+        @if (hasPrograms()) {
+            <div class="tv-pane__day">
+                <button
+                    #prevDay
+                    type="button"
+                    class="tv-pane__day-nav"
+                    [attr.aria-label]="'EPG.PREVIOUS_DAY' | translate"
+                    [disabled]="!canGoBack()"
+                    (click)="stepDay('prev', nextDay)"
+                >
+                    <mat-icon>chevron_left</mat-icon>
+                </button>
+                <span class="tv-pane__day-label">
+                    <b>
+                        @if (isToday()) {
+                            {{ 'EPG.TIMELINE.TODAY' | translate }}
+                        } @else {
+                            {{ day() | date: 'EEEE' : '' : currentLocale() }}
+                        }
+                    </b>
+                    <small>{{
+                        day() | date: 'EEE, d MMM' : '' : currentLocale()
+                    }}</small>
+                </span>
+                <button
+                    #nextDay
+                    type="button"
+                    class="tv-pane__day-nav"
+                    [attr.aria-label]="'EPG.NEXT_DAY' | translate"
+                    [disabled]="!canGoForward()"
+                    (click)="stepDay('next', prevDay)"
+                >
+                    <mat-icon>chevron_right</mat-icon>
+                </button>
+            </div>
+        }
+    </header>
+
+    @if (!v || v.loading) {
+        <p class="tv-pane__note">{{ 'EPG.LOADING' | translate }}</p>
+    } @else if (!hasPrograms()) {
+        <div class="tv-pane__empty">
+            <mat-icon aria-hidden="true">event_busy</mat-icon>
+            <p>{{ 'EPG.NO_PROGRAM_INFO' | translate }}</p>
+        </div>
+    } @else {
+        <div #schedule class="tv-pane__schedule app-scrollbar">
+            <button
+                type="button"
+                class="tv-pane__item tv-pane__now"
+                aria-current="time"
+                (click)="play.emit()"
+            >
+                <span class="tv-pane__now-meta">
+                    <span class="tv-pane__live">{{
+                        'EPG.TIMELINE.ON_NOW' | translate
+                    }}</span>
+                    @if (s.now; as now) {
+                        <span class="tv-pane__time"
+                            >{{ now.startMs | date: 'HH:mm' }} –
+                            {{ now.stopMs | date: 'HH:mm' }}</span
+                        >
+                        @if (minutesLeft() !== null) {
+                            <span class="tv-pane__left"
+                                >{{ minutesLeft() }}
+                                {{
+                                    'EPG.TIMELINE.MINUTES_LEFT' | translate
+                                }}</span
+                            >
+                        }
+                    }
+                </span>
+                @if (s.now; as now) {
+                    @if (now.progress !== null) {
+                        <span class="tv-pane__bar" aria-hidden="true"
+                            ><i [style.width.%]="now.progress"></i
+                        ></span>
+                    }
+                    <span class="tv-pane__now-title">{{
+                        now.program.title
+                    }}</span>
+                    @if (now.program.desc) {
+                        <span class="tv-pane__now-desc">{{
+                            now.program.desc
+                        }}</span>
+                    }
+                } @else {
+                    <span
+                        class="tv-pane__now-title tv-pane__now-title--muted"
+                        >{{ 'EPG.NO_PROGRAM_INFO' | translate }}</span
+                    >
+                }
+            </button>
+
+            @for (row of s.rows; track row.key) {
+                <button
+                    type="button"
+                    class="tv-pane__item"
+                    [attr.data-when]="row.when"
+                    (click)="play.emit()"
+                >
+                    <span class="tv-pane__time">{{
+                        row.startMs | date: 'HH:mm'
+                    }}</span>
+                    <span class="tv-pane__title">{{ row.program.title }}</span>
+                    @if (row.program.desc) {
+                        <span class="tv-pane__desc">{{
+                            row.program.desc
+                        }}</span>
+                    }
+                </button>
+            } @empty {
+                <p class="tv-pane__note">
+                    {{ 'EPG.TIMELINE.EMPTY_DAY_TITLE' | translate }}
+                </p>
+            }
+        </div>
+    }
+</section>

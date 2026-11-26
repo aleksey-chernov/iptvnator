@@ -795,6 +795,24 @@ remain local when the meaning is explicit.
 - Add bottom padding so the last program is not clipped
 - Current program card uses the same selection treatment as selected channels
 
+### TV Schedule Pane
+
+In TV mode (`TvModeService`: the Android TV shell with its built-in player
+enabled) the M3U channel page and the unified favourites/recent live tab
+render `app-epg-tv-pane` instead of the timeline or list panel. It shows the
+focused channel row (`provideTvChannelPane()` on the host; rows report focus
+through `paneRow`), its programme on now and at least the next 12 hours (`TODAY_AHEAD_MS`, past
+midnight); the day switch runs forward only, to `TV_PANE_DAYS_AHEAD` days. The picture
+area collapses while the built-in player has the stream
+(`web-player-view--handed-off`), rows drop their details button and favourite
+button (a `favoriteIcon` mark shows favourites; the row is `data-tv-ring`, so
+`tv.js` rings it whole, and its main button `data-tv-long-press`, so OK held
+sends `tv-long-press`, which toggles the favourite), and the
+programme guide table and its entry points are hidden. Programmes share one
+class so `tv.js` treats them as a stacked list; keep the day switch centred
+above the list so Up from the wide on-now card reaches it. Desktop and the
+browser PWA never enter TV mode.
+
 ### Collapsible Live EPG
 
 - Live TV layouts with an internal player render `app-epg-timeline` as the

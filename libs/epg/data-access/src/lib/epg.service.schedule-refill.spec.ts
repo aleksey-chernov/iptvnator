@@ -440,4 +440,59 @@ describe('EpgService schedule refill', () => {
 
         expect(getChannelPrograms).not.toHaveBeenCalled();
     });
+
+    describe('readChannelSchedule (the TV pane reads the focused row)', () => {
+        it('reads a channel without publishing it as the open channel', async () => {
+            getChannelPrograms.mockResolvedValue([
+                program('sport.example', 'Synthetic Match'),
+            ]);
+            const before = shown.length;
+
+            const programs = await service.readChannelSchedule(
+                'sport.example',
+                2
+            );
+
+            expect(programs.map(({ title }) => title)).toEqual([
+                'Synthetic Match',
+            ]);
+            expect(getChannelPrograms).toHaveBeenCalledWith('sport.example', {
+                nowMs: expect.any(Number),
+                archiveDays: 2,
+            });
+            expect(shown.length).toBe(before);
+        });
+
+        it('answers empty when EPG is off, without a key, or on a failed read', async () => {
+            epgEnabled = false;
+            await expect(
+                service.readChannelSchedule('sport.example')
+            ).resolves.toEqual([]);
+            epgEnabled = true;
+            await expect(service.readChannelSchedule('')).resolves.toEqual([]);
+            expect(getChannelPrograms).not.toHaveBeenCalled();
+
+            getChannelPrograms.mockRejectedValue(new Error('synthetic'));
+            await expect(
+                service.readChannelSchedule('sport.example')
+            ).resolves.toEqual([]);
+        });
+
+        it('counts each change of the stored programmes for those reads', () => {
+            const before = service.scheduleRevision();
+
+            service.refreshEpgData();
+            sourcesChanged.next();
+
+            expect(service.scheduleRevision()).toBe(before + 2);
+        });
+
+        it('gives up on a read that does not answer in time', async () => {
+            getChannelPrograms.mockReturnValue(new Promise(() => undefined));
+
+            await expect(
+                service.readChannelSchedule('sport.example', 0, 5)
+            ).resolves.toEqual([]);
+        });
+    });
 });

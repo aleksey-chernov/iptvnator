@@ -32,3 +32,8 @@ export * from './lib/epg-guide/epg-guide-now-playing.component';
 export * from './lib/epg-archive-copy.service';
 
 export * from './lib/epg-archive-download.service';
+
+// TV mode (Android TV shell with the built-in player): the focused channel's schedule pane.
+export * from './lib/epg-tv-pane/epg-tv-pane.component';
+export * from './lib/epg-tv-pane/tv-channel-pane';
+export * from './lib/epg-tv-pane/tv-channel-pane-focus';

@@ -48,8 +48,10 @@ import {
     EpgProgramActivationEvent,
     EpgTimelineComponent,
     EpgTimelineEmptyReason,
+    EpgTvPaneComponent,
     getTodayEpgDateKey,
     persistEpgGuideDockCollapsed,
+    provideTvChannelPane,
     restoreEpgGuideDockCollapsed,
     shiftEpgDateKey,
 } from '@iptvnator/ui/epg';
@@ -150,6 +152,7 @@ import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.serv
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
+import { createM3uTvChannelPane } from './m3u-tv-channel-pane';
 
 const M3U_EPG_GUIDE_HEADER_ACTION_ID = 'm3u-epg-guide';
 const M3U_SIDEBAR_STORAGE_KEY = 'm3u-sidebar-width';
@@ -209,6 +212,7 @@ function isInsideScrollableRegion(
         EpgGuideNowPlayingComponent,
         EpgListViewComponent,
         EpgTimelineComponent,
+        EpgTvPaneComponent,
         M3uFullscreenChannelListComponent,
         M3uVodDetailComponent,
         MatButtonModule,
@@ -232,6 +236,7 @@ function isInsideScrollableRegion(
         { provide: EPG_GUIDE_SOURCE, useExisting: M3uEpgGuideSourceService },
         // Up/Down in the Android built-in player zap through this list.
         { provide: ANDROID_CHANNEL_SWITCHING, useValue: true },
+        provideTvChannelPane(),
     ],
     templateUrl: './video-player.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -333,6 +338,8 @@ export class VideoPlayerComponent
     private readonly guideSource = inject(M3uEpgGuideSourceService);
     /** Guide mode: sidebar and timeline give way to the multi-channel grid. */
     readonly guideOpen = signal(false);
+    /** TV mode: the focused row's schedule pane replaces the EPG panel and guide. */
+    readonly tvPane = createM3uTvChannelPane();
     readonly guideDockCollapsed = signal(restoreEpgGuideDockCollapsed());
     /** Rows the guide may show: everything that keeps the live host mounted. */
     readonly guideChannels = computed(() =>
@@ -351,6 +358,7 @@ export class VideoPlayerComponent
         const channel = this.activeChannel();
         return (
             this.supportsEpg &&
+            !this.tvPane.active() &&
             !!channel &&
             channel.radio !== 'true' &&
             !this.showMovieDetail()
@@ -789,7 +797,7 @@ export class VideoPlayerComponent
         // Radio, a recognised movie, or a lost channel takes the guide's host
         // (and its player) away — close instead of leaving it stranded.
         effect(() => {
-            const enabled = this.supportsEpg;
+            const enabled = this.supportsEpg && !this.tvPane.active();
             untracked(() => {
                 if (enabled) this.registerHeaderShortcut();
                 else

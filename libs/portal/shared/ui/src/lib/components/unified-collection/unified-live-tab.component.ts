@@ -22,7 +22,6 @@ import {
     DEFAULT_FAVORITES_CHANNEL_SORT_MODE,
     FavoritesChannelSortMode,
     getLiveCollectionPlaylistNavigation,
-    matchesOpenLiveCollectionItem,
     OpenLiveCollectionItemState,
     PORTAL_PLAYER,
     UnifiedCollectionItem,
@@ -35,6 +34,8 @@ import {
     EpgListViewComponent,
     EpgProgramActivationEvent,
     EpgTimelineComponent,
+    EpgTvPaneComponent,
+    provideTvChannelPane,
 } from '@iptvnator/ui/epg';
 import { GlobalFavoritesListComponent } from '../global-favorites-list/global-favorites-list.component';
 import { OpenInPlaylistChipComponent } from '../open-in-playlist-chip/open-in-playlist-chip.component';
@@ -69,6 +70,8 @@ import { createUnifiedLiveRecording } from './unified-live-recording-metadata';
 import { createUnifiedLiveSelection } from './unified-live-selection';
 import { createUnifiedLiveSelectionGeneration } from './unified-live-selection-generation';
 import { createUnifiedLiveSelectionView } from './unified-live-selection-view';
+import { createUnifiedLiveTvPane } from './unified-live-tv-pane';
+import { setupUnifiedLiveAutoOpen } from './unified-live-auto-open';
 
 @Component({
     selector: 'app-unified-live-tab',
@@ -79,6 +82,7 @@ import { createUnifiedLiveSelectionView } from './unified-live-selection-view';
         AudioPlayerComponent,
         EpgListViewComponent,
         EpgTimelineComponent,
+        EpgTvPaneComponent,
         GlobalFavoritesListComponent,
         MatButtonModule,
         MatIconModule,
@@ -97,6 +101,7 @@ import { createUnifiedLiveSelectionView } from './unified-live-selection-view';
             provide: FULLSCREEN_CHANNEL_PANEL,
             useExisting: forwardRef(() => UnifiedLiveTabComponent),
         },
+        provideTvChannelPane(),
     ],
 })
 export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
@@ -253,6 +258,13 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
         onAutoOpenHandled: () => this.autoOpenHandled.emit(),
     });
 
+    /** TV mode: the focused row's schedule pane replaces the EPG panel. */
+    readonly tvPane = createUnifiedLiveTvPane({
+        items: this.items,
+        activeItem: this.activeItem,
+        play: (item) => void this.selection.activate(item, false, true),
+    });
+
     private readonly channelRows = createUnifiedLiveChannelRows({
         items: this.items,
         searchTerm: this.searchTerm,
@@ -286,34 +298,14 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
             }
         });
 
-        effect(() => {
-            const target = this.autoOpenItem();
-            const items = this.items();
-            if (!target || items.length === 0) {
-                return;
-            }
-
-            const matchedItem = items.find((item) =>
-                matchesOpenLiveCollectionItem(item, target)
-            );
-            if (!matchedItem) {
-                return;
-            }
-
-            // Handled only once the row is on screen: while it is merely the
-            // pending highlight, `activeDetail` still belongs to the retained
-            // stream, and `activate` folds this intent into the request in
-            // flight instead of restarting it.
-            if (
-                this.activeUid() === matchedItem.uid &&
-                this.activeItem()?.uid === matchedItem.uid &&
-                this.activeDetail()
-            ) {
-                this.autoOpenHandled.emit();
-                return;
-            }
-
-            void this.selection.activate(matchedItem, true);
+        setupUnifiedLiveAutoOpen({
+            target: this.autoOpenItem,
+            items: this.items,
+            activeUid: this.activeUid,
+            activeItem: this.activeItem,
+            activeDetail: this.activeDetail,
+            activate: (item) => void this.selection.activate(item, true),
+            handled: () => this.autoOpenHandled.emit(),
         });
 
         setupUnifiedLiveTabRemoteControl({

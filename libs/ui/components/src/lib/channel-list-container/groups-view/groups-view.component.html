@@ -310,6 +310,7 @@
                                 ('CHANNELS.UNNAMED_CHANNEL' | translate))
                         "
                         [logo]="getLogoForChannel(channel)"
+                        [paneRow]="channel"
                         [showEpg]="shouldShowEpg()"
                         [showDetailsContextMenu]="true"
                         [isRadio]="channel?.radio === 'true'"

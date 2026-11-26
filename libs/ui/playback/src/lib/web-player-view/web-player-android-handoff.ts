@@ -30,6 +30,15 @@ export function setupAndroidHandoff(host: WebPlayerAndroidHandoffHost): void {
             host.fullscreenSurface
         );
 
+    // TV mode hosts collapse the picture area while the built-in player has
+    // the stream (`web-player-view--handed-off`, the live layout's styles).
+    effect(() => {
+        host.fullscreenSurface.classList.toggle(
+            'web-player-view--handed-off',
+            host.androidPlayback.handedOff()
+        );
+    });
+
     let openedUrl: string | null = null;
     effect(() => {
         const playback = host.resolvedPlayback();

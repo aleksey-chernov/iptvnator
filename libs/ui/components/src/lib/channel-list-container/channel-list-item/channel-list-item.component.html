@@ -5,6 +5,7 @@
     [cdkDragDisabled]="!isDraggable()"
     cdkDragPreviewContainer="parent"
     [class.active]="selected()"
+    [attr.data-tv-ring]="tvRow() && !showAuxActionButton() ? '' : null"
     (click)="onClick($event)"
     (dblclick)="onDoubleClick()"
     (contextmenu)="onContextMenu($event)"
@@ -17,6 +18,8 @@
         type="button"
         class="channel-content"
         [attr.aria-disabled]="disabled() || null"
+        [attr.data-tv-long-press]="tvRow() && showFavoriteButton() ? '' : null"
+        (tv-long-press)="onLongPress()"
     >
         <div class="channel-logo-shell" aria-hidden="true">
             @if (showLogoFallback()) {
@@ -96,10 +99,18 @@
             }
         </div>
     </button>
-    @if (
-        (showProgramInfoButton() && showEpg()) ||
-        showFavoriteButton() ||
-        showAuxActionButton()
+    @if (tvRow() && showFavoriteButton()) {
+        <!-- TV mode: a mark only; OK held on the row toggles it. -->
+        @if (isFavorite()) {
+            <mat-icon
+                class="favorite-mark"
+                data-test-id="favorite-mark"
+                [attr.aria-label]="'CHANNELS.FAVORITE' | translate"
+                >{{ favoriteToggleIcon() }}</mat-icon
+            >
+        }
+    } @else if (
+        programInfoVisible() || showFavoriteButton() || showAuxActionButton()
     ) {
         <div class="action-buttons">
             @if (showFavoriteButton()) {
@@ -130,7 +141,7 @@
                     <mat-icon>{{ auxActionIcon() }}</mat-icon>
                 </button>
             }
-            @if (showProgramInfoButton() && showEpg()) {
+            @if (programInfoVisible()) {
                 <!-- The slot is reserved even before the programme loads so
                      the buttons above never shift when EPG data arrives -->
                 <button

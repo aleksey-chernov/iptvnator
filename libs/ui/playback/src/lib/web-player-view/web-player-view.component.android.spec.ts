@@ -97,6 +97,18 @@ describe('returning from the Android live player', () => {
         fixture.detectChanges();
     });
 
+    it('marks its host handed off while Media3 has the stream, for TV mode hosts to collapse', async () => {
+        await fixture.whenStable();
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.classList).toContain('web-player-view--handed-off');
+
+        fixture.componentInstance.androidPlayback.returnToWeb();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(host.classList).not.toContain('web-player-view--handed-off');
+    });
+
     it('opens each newly selected stream in Media3 without a click, once', async () => {
         await fixture.whenStable();
         const playRequests = () =>

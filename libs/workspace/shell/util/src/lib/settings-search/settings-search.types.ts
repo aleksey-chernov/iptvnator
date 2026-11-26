@@ -9,6 +9,8 @@ export type SettingsSearchRequirement =
     | 'epg'
     /** Any guide, XMLTV or a portal's own: the EPG page's display rows. */
     | 'epg-display'
+    /** The timeline/list choice: TV mode always shows its schedule pane. */
+    | 'epg-view-mode'
     | 'remote-control'
     | 'startup-window-mode'
     | 'portal-connectivity-guard'

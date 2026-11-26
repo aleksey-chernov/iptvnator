@@ -93,6 +93,10 @@ export class AndroidTvPlayback {
     });
     readonly suspended = computed(() => this.ownedSession() !== null);
     readonly pending = computed(() => this.ownedSession()?.pending ?? false);
+    /** The built-in player has the stream (opening or played), and it did not fail. */
+    readonly handedOff = computed(
+        () => this.suspended() && !this.ownedSession()?.failed
+    );
     readonly webVolume: WritableSignal<number>;
 
     constructor(

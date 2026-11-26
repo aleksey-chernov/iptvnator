@@ -14,7 +14,11 @@ import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
-import { EpgProgrammeDialogService, getProgramTimeMs } from '@iptvnator/ui/epg';
+import {
+    EpgProgrammeDialogService,
+    getProgramTimeMs,
+    TvChannelPaneFocus,
+} from '@iptvnator/ui/epg';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
@@ -25,6 +29,7 @@ import { favoriteIcon } from '../../app-icons/app-icons';
     styleUrls: ['./channel-list-item.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './channel-list-item.component.html',
+    host: { '(focusin)': 'onFocusIn()' },
     imports: [
         DatePipe,
         DragDropModule,
@@ -56,6 +61,28 @@ export class ChannelListItemComponent {
     readonly showFavoriteButton = input(false);
     readonly showAuxActionButton = input(false);
     readonly showProgramInfoButton = input(true);
+    /**
+     * TV mode beside the schedule pane (`provideTvChannelPane()` on the
+     * page): the pane follows this row's `paneRow` once it has the focus,
+     * and the row drops its programme-details button, the pane showing the
+     * programme instead.
+     */
+    private readonly tvPane = inject(TvChannelPaneFocus, { optional: true });
+    /** The list's row object, for the TV schedule pane. */
+    readonly paneRow = input<unknown>(null);
+    readonly programInfoVisible = computed(
+        () =>
+            this.showProgramInfoButton() &&
+            this.showEpg() &&
+            !this.tvPane?.active()
+    );
+    /**
+     * TV mode: the whole row takes the remote's focus ring (`data-tv-ring`)
+     * and the ♥ is only a mark of a favourite, not a stop on the way to the
+     * pane; holding OK on the row toggles the favourite (`tv-long-press`
+     * from the TV shell's `tv.js`).
+     */
+    readonly tvRow = computed(() => !!this.tvPane?.active());
     readonly showDetailsContextMenu = input(false);
     readonly isFavorite = input(false);
     readonly favoriteToggleIcon = computed(() =>
@@ -119,6 +146,18 @@ export class ChannelListItemComponent {
     /** Programme boundary in display time (raw time + the EPG display offset). */
     programDisplayMs(value: string, timestamp?: number | null): number {
         return getProgramTimeMs(value, timestamp, this.epgOffsetMinutes());
+    }
+
+    onFocusIn(): void {
+        if (this.tvPane?.active()) this.tvPane.focused(this.paneRow());
+    }
+
+    /** OK held on the row in TV mode: the favourite toggle, as the ♥ does. */
+    onLongPress(): void {
+        if (!this.tvRow() || !this.showFavoriteButton() || this.disabled()) {
+            return;
+        }
+        this.favoriteToggled.emit(new MouseEvent('click'));
     }
 
     onFavoriteClick(event: MouseEvent): void {

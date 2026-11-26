@@ -1,4 +1,6 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TvModeService } from '@iptvnator/services';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsEpgSectionComponent } from './settings-epg-section.component';
@@ -36,11 +38,25 @@ describe('SettingsEpgSectionComponent offset stepper', () => {
     const query = (selector: string) =>
         (fixture.nativeElement as HTMLElement).querySelector(selector);
 
+    const tvMode = signal(false);
+
     beforeEach(async () => {
+        tvMode.set(false);
         await TestBed.configureTestingModule({
             imports: [SettingsEpgSectionComponent, TranslateModule.forRoot()],
+            providers: [
+                { provide: TvModeService, useValue: { active: tvMode } },
+            ],
         }).compileComponents();
         fixture = TestBed.createComponent(SettingsEpgSectionComponent);
+    });
+
+    it('drops the guide layout choice in TV mode, keeping the other guide rows', () => {
+        tvMode.set(true);
+        configure(createForm());
+
+        expect(query('[data-setting-id="epg-view-mode"]')).toBeNull();
+        expect(query('[data-setting-id="epg-offset"]')).not.toBeNull();
     });
 
     it('hides guide controls while disabled and restores their saved values', () => {

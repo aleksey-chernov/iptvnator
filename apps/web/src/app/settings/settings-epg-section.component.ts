@@ -1,5 +1,6 @@
 import {
     Component,
+    inject,
     input,
     output,
     ViewEncapsulation,
@@ -18,7 +19,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { isElectronRuntime } from '@iptvnator/services';
+import { isElectronRuntime, TvModeService } from '@iptvnator/services';
 import { EpgViewMode } from '@iptvnator/shared/interfaces';
 import { EpgSourceStatusComponent } from '@iptvnator/ui/epg';
 import { TranslateModule } from '@ngx-translate/core';
@@ -80,6 +81,12 @@ export class SettingsEpgSectionComponent {
      * the browser never show it.
      */
     readonly showsXtreamXmltvPreference = input(isElectronRuntime());
+
+    /**
+     * TV mode always shows the focused channel's schedule pane, so "Guide
+     * view" (timeline or list) has nothing to switch there.
+     */
+    readonly tvMode = inject(TvModeService).active;
 
     readonly refreshEpg = output<string>();
     readonly browseEpgSource = output<number>();
