@@ -86,6 +86,9 @@ programme de la chaîne sélectionnée.
   l'heure de l'appareil) et l'ancien est gardé. Pas encore : association
   manuelle des chaînes, guide des portails Xtream ou Stalker, fichiers XMLTV
   locaux, guides xz. Détails : [`README.md`](README.md#programme-guide-epg).
+- **Lecteur intégré** : son bandeau de chaîne affiche le programme en cours
+  (horaires et progression) et le suivant, à l'ouverture et à chaque changement
+  de chaîne ; la touche Info le réaffiche.
 
 ## Réglages de IPTVnator (appui long sur Menu ou sur Retour)
 

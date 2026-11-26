@@ -55,6 +55,12 @@
     <string name="native_playback_subtitles_on">Subtitles: on</string>
     <string name="native_playback_subtitles_off">Subtitles: off</string>
     <string name="native_playback_picture_description">Picture: %1$s</string>
+    <string name="native_banner_now">On now</string>
+    <string name="native_banner_next">Next</string>
+    <!-- Start and end time of the programme on air in the player banner. -->
+    <string name="native_banner_time_range" translatable="false">%1$s–%2$s</string>
+    <!-- Start time and title of the next programme in the player banner. -->
+    <string name="native_banner_next_text" translatable="false">%1$s  %2$s</string>
     <string-array name="native_picture_modes">
         <item>Fit</item>
         <item>Zoom (crop)</item>

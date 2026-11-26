@@ -33,7 +33,8 @@ final class NativePlayerControls {
     private Dialog dialog;
     private boolean failed;
 
-    NativePlayerControls(Activity activity, NativePlayerView playerView) {
+    /** {@code onShown} runs when the controls come up (the channel banner makes way for them). */
+    NativePlayerControls(Activity activity, NativePlayerView playerView, Runnable onShown) {
         this.activity = activity;
         this.playerView = playerView;
         bar = activity.findViewById(R.id.native_controls);
@@ -52,8 +53,10 @@ final class NativePlayerControls {
         subtitles.setOnClickListener(button -> showTracks(C.TRACK_TYPE_TEXT, R.string.native_playback_subtitles, subtitles));
         quality.setOnClickListener(button -> showQuality());
         picture.setOnClickListener(button -> showPicture());
-        playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)
-            visibility -> bar.setVisibility(failed ? View.VISIBLE : visibility));
+        playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility -> {
+            bar.setVisibility(failed ? View.VISIBLE : visibility);
+            if (visibility == View.VISIBLE) onShown.run();
+        });
         updateTracks(Tracks.EMPTY);
         updatePicture();
     }

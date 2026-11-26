@@ -13,23 +13,82 @@
         app:show_previous_button="false"
         app:show_subtitle_button="false" />
 
-    <TextView
-        android:id="@+id/native_title"
+    <!-- Channel banner for a few seconds after the player opens or switches channel: the name,
+         then what is on now and next when the page knows (live TV with a guide). Bottom start,
+         inside the TV-safe area (5 % of 960 x 540 dp). -->
+    <LinearLayout
+        android:id="@+id/native_banner"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|start"
-        android:layout_margin="24dp"
-        android:background="#B3000000"
-        android:ellipsize="end"
-        android:maxWidth="900dp"
-        android:paddingStart="16dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="8dp"
-        android:singleLine="true"
-        android:textColor="@android:color/white"
-        android:textSize="22sp"
-        android:visibility="gone" />
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="48dp"
+        android:layout_marginEnd="48dp"
+        android:layout_marginBottom="32dp"
+        android:background="@drawable/native_banner_background"
+        android:minWidth="480dp"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="18dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/native_title"
+            style="@style/NativeBannerTitle"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/native_banner_now"
+            style="@style/NativeBannerRow">
+
+            <TextView
+                style="@style/NativeBannerLabel"
+                android:text="@string/native_banner_now"
+                android:textColor="#7cc4ff" />
+
+            <TextView
+                android:id="@+id/native_banner_now_time"
+                style="@style/NativeBannerDetail" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/native_banner_now_title"
+            style="@style/NativeBannerTitle"
+            android:layout_marginTop="2dp"
+            android:textSize="22sp"
+            android:visibility="gone" />
+
+        <ProgressBar
+            android:id="@+id/native_banner_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="10dp"
+            android:max="1000"
+            android:maxHeight="4dp"
+            android:minHeight="4dp"
+            android:progressDrawable="@drawable/native_banner_progress"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/native_banner_next"
+            style="@style/NativeBannerRow">
+
+            <TextView
+                style="@style/NativeBannerLabel"
+                android:text="@string/native_banner_next"
+                android:textColor="#b0b0b8" />
+
+            <TextView
+                android:id="@+id/native_banner_next_text"
+                style="@style/NativeBannerDetail"
+                android:ellipsize="end"
+                android:maxWidth="680dp"
+                android:singleLine="true" />
+        </LinearLayout>
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/native_controls"

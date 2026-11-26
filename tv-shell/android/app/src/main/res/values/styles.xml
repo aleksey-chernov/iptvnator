@@ -49,4 +49,42 @@
         <item name="android:textAllCaps">false</item>
         <item name="android:textColor">@color/native_action_text</item>
     </style>
+
+    <!-- Built-in player channel banner: read from across the room. -->
+    <style name="NativeBannerTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxWidth">760dp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">#f5f5f7</item>
+    </style>
+
+    <style name="NativeBannerRow">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="NativeBannerLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_gravity">center_vertical</item>
+        <item name="android:minWidth">104dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="NativeBannerDetail">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_gravity">center_vertical</item>
+        <item name="android:textColor">#d0d0d6</item>
+        <item name="android:textSize">18sp</item>
+    </style>
 </resources>

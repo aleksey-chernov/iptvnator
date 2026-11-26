@@ -7,10 +7,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
-import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageButton;
-import android.widget.TextView;
 
 import androidx.annotation.OptIn;
 import androidx.core.view.WindowCompat;
@@ -57,6 +55,7 @@ public final class NativePlayerActivity extends Activity {
     private MediaSession mediaSession;
     private NativePlayerView view;
     private NativePlayerControls controls;
+    private NativePlayerBanner banner;
     private ImageButton muteButton;
     private float nativeVolume;
     private float audibleVolume;
@@ -110,7 +109,8 @@ public final class NativePlayerActivity extends Activity {
         setContentView(R.layout.activity_native_player);
         view = findViewById(R.id.native_player);
         if (savedState != null) view.setPictureMode(savedState.getInt("pictureMode"));
-        controls = new NativePlayerControls(this, view);
+        banner = new NativePlayerBanner(this, getIntent());
+        controls = new NativePlayerControls(this, view, banner::makeWayForControls);
         muteButton = findViewById(R.id.native_mute);
         nativeVolume = getIntent().getFloatExtra("volume", 1f);
         audibleVolume = nativeVolume > 0f ? nativeVolume : getIntent().getFloatExtra("audibleVolume", 0.5f);
@@ -151,7 +151,7 @@ public final class NativePlayerActivity extends Activity {
             view.hideController();
         }
         view.requestFocus();
-        showTitle(getIntent().getStringExtra("title"));
+        banner.show();
     }
 
     @Override
@@ -442,7 +442,7 @@ public final class NativePlayerActivity extends Activity {
         // The release (and repeats) of the OK or Up/Down that opened this player arrive here: they
         // would bring the controls up with the focus on pause.
         if (event.getDownTime() < openedAt) return true;
-        if (handleChannelKey(event)) return true;
+        if (handleChannelKey(event) || handleInfoKey(event)) return true;
         if (view != null && findViewById(R.id.native_controls).hasFocus()) view.showController();
         if (controls != null && controls.handleKeyEvent(event)) return true;
         return handleExitKey(event) || super.dispatchKeyEvent(event);
@@ -467,13 +467,14 @@ public final class NativePlayerActivity extends Activity {
         return true;
     }
 
-    /** The channel name for a few seconds, so a switch with Up/Down says where it landed. */
-    private void showTitle(String title) {
-        TextView banner = findViewById(R.id.native_title);
-        if (banner == null || title == null || title.trim().isEmpty()) return;
-        banner.setText(title.trim());
-        banner.setVisibility(View.VISIBLE);
-        banner.postDelayed(() -> banner.setVisibility(View.GONE), 3500);
+    /** Info shows the channel banner again, instead of the controls. */
+    private boolean handleInfoKey(KeyEvent event) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_INFO) return false;
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && banner != null) {
+            if (view != null) view.hideController();
+            banner.show();
+        }
+        return true;
     }
 
     private boolean handleExitKey(KeyEvent event) {

@@ -32,6 +32,7 @@ public final class TestMain {
     public static void main(String[] args) throws Exception {
         Class<?>[] suites = {
             ProtocolDiscoveryTest.class, DiagnosticRedactorTest.class, JsonTest.class, M3uParserTest.class, KodiPropTest.class, PortalUrlsTest.class,
+            PlayerProgrammeTest.class,
             StalkerIdentityTest.class, WebBackendTest.class, PlaylistRecordTest.class, ShellSiteTest.class, HttpFetcherTest.class,
             HttpFetcherStreamTest.class, org.tvshell.iptvnator.backend.epg.EpgStorageTest.class,
             org.tvshell.iptvnator.backend.epg.XmltvTest.class, org.tvshell.iptvnator.backend.epg.GuideStreamsTest.class,

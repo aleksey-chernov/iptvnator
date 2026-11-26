@@ -71,7 +71,8 @@ final class NativePlaybackRequest {
                 }
             });
         }
-        return new Intent(context, NativePlayerActivity.class)
+        Intent intent = new Intent(context, NativePlayerActivity.class);
+        return NativePlayerBanner.putProgramme(intent, request.get("programme"))
             .putExtra("url", stream.toString())
             .putExtra("title", title(request.get("title")))
             .putExtra("channelSwitching", Boolean.TRUE.equals(request.get("channelSwitching")))

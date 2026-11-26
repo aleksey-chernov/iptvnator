@@ -183,8 +183,9 @@ focused channel.
   nothing between yesterday and the next two weeks is refused, with a hint to
   check the device's date and time, and the previous guide stays. Not yet
   supported: manual channel mapping, the guide of Xtream or Stalker portals,
-  catch-up from the guide, local XMLTV files, xz guides, and now/next in the
-  built-in player.
+  catch-up from the guide, local XMLTV files and xz guides.
+- **Built-in player**: its channel banner shows the programme on now, with its
+  times and progress, and the next one (see below).
 
 ## Trying the built-in player
 
@@ -230,8 +231,11 @@ and episode lists. You can
 still explicitly open a stream in an installed external player.
 
 Live TV started from a channel list (M3U channels and groups, Favorites and
-Recent) opens on the bare picture with the channel name shown for a few
-seconds. There Up/Down, and CH+/CH− on remotes that have them, switch to the
+Recent) opens on the bare picture with a banner for a few seconds: the channel
+name and, for M3U channels with a guide, what is on now (start and end time,
+progress) and next. The page sends what it already read for the channel; if it
+is not ready within 150 ms the player opens without it. Info shows the banner
+again, and the controls replace it. There Up/Down, and CH+/CH− on remotes that have them, switch to the
 previous or next channel of that list; OK brings the controls up, and while
 they are on screen Up/Down move through them as above. Back returns to the list
 on the channel that is playing.
