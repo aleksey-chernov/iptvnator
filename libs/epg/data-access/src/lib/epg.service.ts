@@ -2,7 +2,7 @@ import { inject, Injectable, Injector, signal } from '@angular/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, from, Observable, of } from 'rxjs';
-import { catchError, tap } from 'rxjs/operators';
+import { catchError, filter, switchMap, take, tap } from 'rxjs/operators';
 import {
     EpgChannelMetadata,
     EpgProgram,
@@ -229,6 +229,33 @@ export class EpgService {
         return Promise.race([read, late])
             .catch(() => [])
             .finally(() => clearTimeout(timer));
+    }
+
+    /**
+     * The open channel's schedule (`currentEpgPrograms$`) once it is the one
+     * read for `channelId`: at once when it already is, else when that read
+     * publishes. Empty when EPG is off, this runtime reads no schedules, or
+     * no channel was opened. For the Android TV shell's built-in player
+     * banner, which must not show the previous channel's programmes.
+     */
+    scheduleFor(channelId: string): Observable<EpgProgram[]> {
+        const pending = this.scheduleFeed;
+        if (
+            !pending ||
+            !channelId ||
+            !this.epgPreferences.enabled() ||
+            !this.epgBridge.supportsProgramLookup
+        ) {
+            return of([]);
+        }
+        return from(pending).pipe(
+            switchMap((feed) =>
+                this.currentEpgPrograms.pipe(
+                    filter(() => feed.publishedChannelId === channelId)
+                )
+            ),
+            take(1)
+        );
     }
 
     /**

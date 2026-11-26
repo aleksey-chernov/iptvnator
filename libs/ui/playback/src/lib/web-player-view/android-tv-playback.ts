@@ -17,6 +17,11 @@ import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import { ANDROID_CHANNEL_SWITCHING } from './android-channel-switching';
 import {
+    isHlsManifest,
+    isSmoothStreamingPath,
+} from './android-tv-stream-format';
+import { nativePlayerProgrammeReader } from './native-player-programme';
+import {
     persistVolume,
     readLastAudibleVolume,
     rememberAudibleVolume,
@@ -39,21 +44,6 @@ type AndroidWindow = Window & {
     iptvnatorAndroidPlaybackEnabled?: boolean;
 };
 
-function isSmoothStreamingPath(pathname: string): boolean {
-    return /\.ism[l]?(?:\/|$)/i.test(pathname);
-}
-
-function isHlsManifest(pathname: string, extension: string): boolean {
-    // IIS Media Services and Azure Media Services can serve HLS from this path.
-    return (
-        extension === 'm3u8' ||
-        extension === 'm3u' ||
-        /\.isml?\/manifest\((?:[^,()]+,)*format=m3u8-aapl(?:-v3)?(?:,[^,()]+)*\)$/i.test(
-            pathname
-        )
-    );
-}
-
 export class AndroidTvPlayback {
     private readonly window = inject(DOCUMENT)
         .defaultView as AndroidWindow | null;
@@ -63,6 +53,8 @@ export class AndroidTvPlayback {
     private readonly parentalLock = this.window?.TvShell?.postMessage
         ? inject(ParentalLockService)
         : null;
+    /** Now/next for the player's channel banner, when the view has a guide. */
+    private readonly programme = nativePlayerProgrammeReader();
     private readonly session = signal<{
         readonly id: string;
         readonly owner: string;
@@ -268,6 +260,7 @@ export class AndroidTvPlayback {
             previous?.audibleVolume ||
             readLastAudibleVolume() ||
             0.5;
+        const programme = this.programme(playback, live);
         const id = crypto.randomUUID();
         const profile = sourceProfileName();
         const attempt = this.attempt();
@@ -315,6 +308,7 @@ export class AndroidTvPlayback {
                         contentInfo?.activitySessionId
                     );
                     if (beginning) await beginning;
+                    const info = programme && (await programme);
                     if (
                         this.ownedSession()?.id !== id ||
                         this.parentalLock?.enabled()
@@ -327,6 +321,8 @@ export class AndroidTvPlayback {
                             url: playback.streamUrl,
                             // Shown briefly by the player when it starts.
                             title: playback.title,
+                            // Now/next under the title (live TV with a guide).
+                            programme: info,
                             channelSwitching: live && this.channelSwitching,
                             hls: isHlsManifest(
                                 decodeURIComponent(

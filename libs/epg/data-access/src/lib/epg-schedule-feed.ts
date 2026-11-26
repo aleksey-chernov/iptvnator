@@ -19,6 +19,8 @@ import { normalizeEpgPrograms } from './epg-program-normalization.util';
  * slow refill keeps the schedule on screen and raises no toast.
  */
 export class EpgScheduleFeed {
+    /** The channel the schedule on screen was read for (`null`: none). */
+    publishedChannelId: string | null = null;
     private channelId: string | null = null;
     private archiveDays = 0;
     private request = 0;
@@ -81,6 +83,7 @@ export class EpgScheduleFeed {
                     console.error('EPG get programs error:', err);
                     if (refill || !canPublish()) return of(null);
                     this.published = request;
+                    this.publishedChannelId = channelId;
                     this.toast();
                     this.programs.next([]);
                     this.available.next(false);
@@ -90,6 +93,7 @@ export class EpgScheduleFeed {
             .subscribe((programs) => {
                 if (!programs || !canPublish()) return;
                 this.published = request;
+                this.publishedChannelId = channelId;
                 this.available.next(programs.length > 0);
                 this.programs.next(programs);
             });
@@ -103,6 +107,7 @@ export class EpgScheduleFeed {
     /** A channel without an EPG key was opened: nothing left to refill. */
     clear(): void {
         this.channelId = null;
+        this.publishedChannelId = null;
         this.published = ++this.request;
         this.programs.next([]);
     }

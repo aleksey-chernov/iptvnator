@@ -1,11 +1,13 @@
 /**
  * Virtual-scroll channel list: Down must keep moving through 180 channels,
- * and the player controls must be reachable from the picture.
+ * and the player controls must be reachable from the picture. Then the
+ * built-in player hand-off, with now/next for its channel banner.
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GUIDE_CHANNELS } from '../devserver/mock-epg.mjs';
 const require = createRequire(import.meta.url);
 const { chromium, expect } = require('@playwright/test');
 const args = process.argv.slice(2);
@@ -306,6 +308,7 @@ await tvKey('ArrowDown', 300);
 await tvKey('Enter', 1500);
 const start = (await plays()).pop();
 check(start.channelSwitching === true && !!start.title, 'a live channel from the list opens switchable, with its name: ' + start.title);
+check(!('programme' in start), 'a channel without a guide sends no programme for the banner');
 const down = await zap('down');
 check(down.url !== start.url && down.channelSwitching === true, 'Down opens the next channel: ' + down.title);
 const up = await zap('up');
@@ -313,6 +316,48 @@ check(up.url === start.url, 'Up goes back to the previous one: ' + up.title);
 await nativeRoundTrip();
 const landed = await rowName();
 check(!!landed && landed.endsWith(up.title), 'Back lands on the channel now playing: ' + landed);
+
+console.log('9. the built-in player banner: now/next of a channel with a guide, also after a zap');
+// The EPG playlist: the reference backend imports its url-tvg guide (as in tv-epg.mjs).
+await tv.goto('http://127.0.0.1:43330/workspace/sources', { waitUntil: 'networkidle' });
+await tv.waitForTimeout(800);
+// With a playlist in place, the header button opens the same dialog on "M3U URL".
+await tv.getByRole('button', { name: 'Add playlist', exact: true }).first().click();
+await tv.waitForTimeout(600);
+await tv.locator('mat-dialog-container input').nth(0).fill('http://127.0.0.1:43331/sample-epg.m3u');
+await tv.locator('mat-dialog-container').getByRole('button', { name: 'Add playlist', exact: true }).click();
+let guideImported = false;
+for (let i = 0; i < 60 && !guideImported; i++) {
+    await tv.waitForTimeout(250);
+    guideImported = await tv.evaluate(async () => {
+        const status = await (await fetch('/api/v1/epg/status')).json();
+        return status.sources.some((source) => source.url.endsWith('/guide.xml.gz') && source.lastSuccessAt);
+    });
+}
+check(guideImported, 'the EPG playlist guide was imported');
+await tv.locator('button.channel-content').first().waitFor();
+await tv.waitForTimeout(1500);
+const showOf = (title) => GUIDE_CHANNELS.find((channel) => channel.name === title)?.show;
+const airing = (programme, show, nowMs) => !!show && programme?.now?.title?.startsWith(show)
+    && programme.now.startMs <= nowMs && nowMs < programme.now.stopMs
+    && programme.next?.startMs === programme.now.stopMs && programme.next.title.startsWith(show);
+const playRow = (name) => tv.evaluate((name) => [...document.querySelectorAll('button.channel-content')]
+    .find((row) => row.querySelector('.channel-name')?.textContent.trim().endsWith(name)).click(), name);
+await playRow('Synthetic Guide News');
+await tv.waitForTimeout(1500);
+const guided = (await plays()).pop();
+check(guided.title === 'Synthetic Guide News' && airing(guided.programme, showOf(guided.title), Date.now()),
+    'OK on a channel with a guide sends what is on now and next: ' + JSON.stringify(guided.programme));
+const zapped = await zap('down');
+check(zapped.title !== guided.title && airing(zapped.programme, showOf(zapped.title), Date.now()),
+    'a zap sends the programme of the channel it lands on: ' + zapped.title + ' ' + JSON.stringify(zapped.programme));
+await nativeRoundTrip();
+await playRow('Synthetic Without Guide');
+await tv.waitForTimeout(1500);
+const unguided = (await plays()).pop();
+check(unguided.title === 'Synthetic Without Guide' && !('programme' in unguided),
+    'a channel without a guide in the same playlist sends none: ' + JSON.stringify(unguided.programme));
+await nativeRoundTrip();
 await tvContext.close();
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exitCode = failures ? 1 : 0;

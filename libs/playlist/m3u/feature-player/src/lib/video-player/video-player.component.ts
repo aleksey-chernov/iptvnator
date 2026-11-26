@@ -153,6 +153,7 @@ import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.componen
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
 import { createM3uTvChannelPane } from './m3u-tv-channel-pane';
+import { provideM3uNativePlayerProgramme } from './m3u-native-player-programme';
 
 const M3U_EPG_GUIDE_HEADER_ACTION_ID = 'm3u-epg-guide';
 const M3U_SIDEBAR_STORAGE_KEY = 'm3u-sidebar-width';
@@ -237,6 +238,7 @@ function isInsideScrollableRegion(
         // Up/Down in the Android built-in player zap through this list.
         { provide: ANDROID_CHANNEL_SWITCHING, useValue: true },
         provideTvChannelPane(),
+        provideM3uNativePlayerProgramme(),
     ],
     templateUrl: './video-player.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
