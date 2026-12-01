@@ -504,6 +504,20 @@ f = await key('ArrowLeft');
 check(/group-nav-item/.test(f || '') && f.includes(selectedGroup.split(' ')[0]) && !/portal-rail/.test(f),
     `Left from the group's last channel (${bottomRow}), lower than any group, returns to ${selectedGroup}: ${f}`);
 await snap('groups-left');
+
+console.log('18. a main thread busy every frame (a slow TV importing its guide) still shows the channels');
+await page.addInitScript(() => {
+    const spin = () => {
+        const start = performance.now();
+        while (performance.now() - start < 20);
+        if (!window.__stopSpin) requestAnimationFrame(spin);
+    };
+    requestAnimationFrame(spin);
+});
+await page.goto(playlistUrl, { waitUntil: 'domcontentloaded' });
+const busyRows = await until(() => page.evaluate(() => !!document.querySelector('app-sidebar') && document.querySelectorAll('.channel-list-item').length >= 5), 8000, 250);
+check(busyRows, 'the channel list replaces its skeleton within 8 s although the page never idles');
+await page.evaluate(() => { window.__stopSpin = true; });
 check(pageErrors.length === 0, 'no page errors: ' + JSON.stringify(pageErrors.slice(0, 3)));
 
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');

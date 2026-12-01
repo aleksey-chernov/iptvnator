@@ -111,7 +111,7 @@ export class M3uWorkspaceRouteSession {
                 this.playlistsService.getPlaylist(playlistId)
             );
 
-            if (!this.isCurrentLoadRequest(requestId, playlistId, section)) {
+            if (!this.isCurrentLoadRequest(requestId, playlistId)) {
                 return;
             }
 
@@ -151,7 +151,7 @@ export class M3uWorkspaceRouteSession {
                 })
             );
         } catch {
-            if (!this.isCurrentLoadRequest(requestId, playlistId, section)) {
+            if (!this.isCurrentLoadRequest(requestId, playlistId)) {
                 return;
             }
 
@@ -211,15 +211,19 @@ export class M3uWorkspaceRouteSession {
         return section === 'all' || section === 'groups';
     }
 
+    /**
+     * All channels and Groups show the same channels, and a move between
+     * them starts no read: the read in flight answers for both. Leaving
+     * them, or another playlist, starts a newer request.
+     */
     private isCurrentLoadRequest(
         requestId: number,
-        playlistId: string,
-        section: M3uLoadedSection
+        playlistId: string
     ): boolean {
         return (
             requestId === this.loadRequestId &&
             this.currentPlaylistId === playlistId &&
-            this.currentSection === section
+            this.isLoadedSection(this.currentSection)
         );
     }
 }

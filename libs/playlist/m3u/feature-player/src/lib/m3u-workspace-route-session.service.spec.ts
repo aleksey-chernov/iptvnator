@@ -353,6 +353,80 @@ describe('M3uWorkspaceRouteSession', () => {
         ).toBe(false);
     });
 
+    it('publishes the channels when the route moves between All channels and Groups during the read', async () => {
+        const response = new Subject<Playlist>();
+        playlistsService.getPlaylist.mockReturnValue(response.asObservable());
+
+        TestBed.inject(M3uWorkspaceRouteSession);
+        await flushEffects();
+
+        // A slow read (storage busy while a guide imports at startup): the
+        // user moves to Groups and back while the list still loads.
+        for (const section of ['groups', 'all', 'groups']) {
+            router.url = `/workspace/playlists/${PLAYLIST_ID}/${section}`;
+            routerEvents.next(new NavigationEnd(1, router.url, router.url));
+            await flushEffects();
+        }
+
+        response.next({
+            favorites: [PRIMARY_CHANNEL.url],
+            playlist: { items: [PRIMARY_CHANNEL] },
+        } as Playlist);
+        response.complete();
+        await flushEffects();
+
+        expect(playlistsService.getPlaylist).toHaveBeenCalledTimes(1);
+        expect(store.dispatch).toHaveBeenCalledWith(
+            ChannelActions.setChannels({ channels: [PRIMARY_CHANNEL] })
+        );
+        expect(store.dispatch).toHaveBeenCalledWith(
+            FavoritesActions.hydrateFavorites({
+                channelIds: [PRIMARY_CHANNEL.url],
+            })
+        );
+    });
+
+    it('ends the loading state when a failed read settles after a move to Groups', async () => {
+        const response = new Subject<Playlist>();
+        playlistsService.getPlaylist.mockReturnValue(response.asObservable());
+
+        TestBed.inject(M3uWorkspaceRouteSession);
+        await flushEffects();
+
+        router.url = `/workspace/playlists/${PLAYLIST_ID}/groups`;
+        routerEvents.next(new NavigationEnd(1, router.url, router.url));
+        await flushEffects();
+
+        response.error(new Error('Playlist loading failed'));
+        await flushEffects();
+
+        expect(store.dispatch).toHaveBeenCalledWith(
+            ChannelActions.setChannels({ channels: [] })
+        );
+    });
+
+    it('drops a read that settles after the route left the channel sections', async () => {
+        const response = new Subject<Playlist>();
+        playlistsService.getPlaylist.mockReturnValue(response.asObservable());
+
+        TestBed.inject(M3uWorkspaceRouteSession);
+        await flushEffects();
+
+        router.url = `/workspace/playlists/${PLAYLIST_ID}/favorites`;
+        routerEvents.next(new NavigationEnd(1, router.url, router.url));
+        await flushEffects();
+
+        response.next({ playlist: { items: [PRIMARY_CHANNEL] } } as Playlist);
+        response.complete();
+        await flushEffects();
+
+        expect(
+            store.dispatch.mock.calls.some(
+                ([action]) => action.type === ChannelActions.setChannels.type
+            )
+        ).toBe(false);
+    });
+
     it('ignores stale playlist responses after a newer route request wins', async () => {
         const firstResponse = new Subject<Playlist>();
         const secondResponse = new Subject<Playlist>();

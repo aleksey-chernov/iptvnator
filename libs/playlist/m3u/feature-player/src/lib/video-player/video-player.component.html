@@ -33,7 +33,12 @@
             <mat-icon>chevron_left</mat-icon>
         </button>
     }
-    @defer {
+    <!--
+        Idle with a deadline: a slow device kept busy (a TV importing its
+        guide) may report no idle time for minutes, and the list stayed on
+        its skeleton until a navigation rebuilt it.
+    -->
+    @defer (on idle(300ms)) {
         <app-sidebar
             [channels]="(channels$ | async)!"
             [channelsLoading]="channelsLoading()"
